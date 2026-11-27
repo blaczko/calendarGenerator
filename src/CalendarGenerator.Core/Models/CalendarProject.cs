@@ -13,6 +13,9 @@ public sealed class CalendarProject : INotifyPropertyChanged
 
     public Guid Id { get; set; } = Guid.NewGuid();
 
+    /// <summary>Linked web/desktop order id (e.g. 2027-00042) so reopen restores crops/templates.</summary>
+    public string? LinkedOrderId { get; set; }
+
     public string Name
     {
         get => _name;

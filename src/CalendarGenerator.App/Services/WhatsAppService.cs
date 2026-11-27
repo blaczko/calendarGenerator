@@ -116,6 +116,7 @@ public static class WhatsAppService
             : "Álló";
         var photoCount = order.Photos?.Count ?? 0;
         var eventCount = order.Events?.Count ?? 0;
+        var quantity = order.Quantity < 1 ? 1 : order.Quantity;
         var reviewUrl = BuildReviewUrl(order.OrderId);
 
         return
@@ -124,6 +125,7 @@ public static class WhatsAppService
             $"Termék neve: Naptár {size}\n" +
             $"Felület: {finish}\n" +
             $"Tájolás: {orientation}\n" +
+            $"Darabszám: {quantity}\n" +
             $"Feltöltött képek száma: {photoCount}\n" +
             $"Családi események száma: {eventCount}\n\n" +
             "A rendelés kiegészítéséhez kérem használja a következő linket:\n" +

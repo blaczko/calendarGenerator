@@ -27,12 +27,7 @@ public static class WatermarkLogoService
             File.GetLastWriteTimeUtc(outPath) >= File.GetLastWriteTimeUtc(source))
             return outPath;
 
-        var bitmap = new BitmapImage();
-        bitmap.BeginInit();
-        bitmap.UriSource = new Uri(source, UriKind.Absolute);
-        bitmap.CacheOption = BitmapCacheOption.OnLoad;
-        bitmap.EndInit();
-        bitmap.Freeze();
+        var bitmap = SharedImageLoader.LoadBitmap(source);
 
         var converted = new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
         var width = converted.PixelWidth;

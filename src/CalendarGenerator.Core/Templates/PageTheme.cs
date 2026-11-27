@@ -33,6 +33,18 @@ public sealed class PageTheme
     public DayAlignMode? DayAlign { get; set; }
     public HeaderStyleMode? HeaderStyle { get; set; }
 
+    /// <summary>
+    /// Share of content height used by the calendar band (0.22–0.58).
+    /// Smaller calendar → larger photo area.
+    /// </summary>
+    public double CalendarHeightShare { get; set; } = 0.41;
+
+    /// <summary>Horizontal placement of the calendar panel.</summary>
+    public CalendarPanelAlignment CalendarAlignment { get; set; } = CalendarPanelAlignment.Stretch;
+
+    /// <summary>Calendar panel width as a fraction of the content width (0.40–1.0).</summary>
+    public double CalendarWidthShare { get; set; } = 1.0;
+
     public string FontFamily { get; set; } = "Georgia";
     public double TitleFontSize { get; set; } = 32;
     public double YearFontSize { get; set; } = 15;
@@ -87,6 +99,9 @@ public sealed class PageTheme
         TitleAlignment = TitleAlignment,
         DayAlign = DayAlign,
         HeaderStyle = HeaderStyle,
+        CalendarHeightShare = CalendarHeightShare,
+        CalendarAlignment = CalendarAlignment,
+        CalendarWidthShare = CalendarWidthShare,
         FontFamily = FontFamily,
         TitleFontSize = TitleFontSize,
         YearFontSize = YearFontSize,

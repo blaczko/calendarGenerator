@@ -1,7 +1,12 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+
 namespace CalendarGenerator.Core.Orders;
 
-public sealed class OrderRecord
+public sealed class OrderRecord : INotifyPropertyChanged
 {
+    private string _status = "NEW";
+
     public string OrderId { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
@@ -13,8 +18,36 @@ public sealed class OrderRecord
     public string PaperSize { get; set; } = "A4";
     /// <summary>Print finish: fenyes (glossy) or matt (default fenyes).</summary>
     public string PrintFinish { get; set; } = "fenyes";
+
+    /// <summary>Number of identical/similar calendars ordered (default 1).</summary>
+    private int _quantity = 1;
+    public int Quantity
+    {
+        get => _quantity < 1 ? 1 : _quantity;
+        set => _quantity = value < 1 ? 1 : value;
+    }
+
     public string Comments { get; set; } = string.Empty;
-    public string Status { get; set; } = "NEW";
+
+    /// <summary>
+    /// Private operator notes for the desktop app only. Kept locally across Drive sync;
+    /// not part of the customer/web order form.
+    /// </summary>
+    public string LocalNotes { get; set; } = string.Empty;
+
+    public string Status
+    {
+        get => _status;
+        set
+        {
+            var next = value ?? string.Empty;
+            if (string.Equals(_status, next, StringComparison.Ordinal))
+                return;
+            _status = next;
+            OnPropertyChanged();
+        }
+    }
+
     public bool PrivacyConsent { get; set; }
 
     /// <summary>True when the order was started from the office walk-in URL (?officeorder=true).</summary>
@@ -35,10 +68,25 @@ public sealed class OrderRecord
     public string DriveFolderUrl { get; set; } = string.Empty;
     public string DriveFolderId { get; set; } = string.Empty;
     public string LocalFolderPath { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Desktop calendar project Guid (N-format or Guid string) linked to this order.
+    /// When set, opening the order restores crops/templates from that project.
+    /// </summary>
+    public string LinkedProjectId { get; set; } = string.Empty;
     public string CreatedAt { get; set; } = string.Empty;
     public string UpdatedAt { get; set; } = string.Empty;
     public List<OrderEvent> Events { get; set; } = [];
     public List<OrderPhoto> Photos { get; set; } = [];
+
+    /// <summary>Uploaded photo count from megrendeles.json (order list badge).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int PhotoCount => Photos?.Count ?? 0;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    private void OnPropertyChanged([CallerMemberName] string? name = null) =>
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
 }
 
 public sealed class OrderEvent

@@ -165,16 +165,8 @@ public sealed class PdfExportService
         encoder.Save(fs);
     }
 
-    private static BitmapSource LoadBitmap(string path)
-    {
-        var bmp = new BitmapImage();
-        bmp.BeginInit();
-        bmp.UriSource = new Uri(path, UriKind.Absolute);
-        bmp.CacheOption = BitmapCacheOption.OnLoad;
-        bmp.EndInit();
-        bmp.Freeze();
-        return bmp;
-    }
+    private static BitmapSource LoadBitmap(string path) =>
+        SharedImageLoader.LoadBitmap(path);
 
     private static void TryDeleteDir(string tempDir)
     {

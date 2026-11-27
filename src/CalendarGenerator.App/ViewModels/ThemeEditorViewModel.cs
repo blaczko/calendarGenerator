@@ -212,6 +212,60 @@ public partial class ThemeEditorViewModel : ObservableObject
         set { if (_theme.AccentHex == value) return; _theme.AccentHex = value ?? "#C9A88A"; OnPropertyChanged(); _onChanged(); }
     }
 
+    /// <summary>UI slider 0–100: larger = bigger calendar (smaller photo band).</summary>
+    public double CalendarSizePercent
+    {
+        get => Math.Clamp((_theme.CalendarHeightShare <= 0 ? 0.41 : _theme.CalendarHeightShare) * 100.0, 22, 58);
+        set
+        {
+            var v = Math.Clamp(value, 22, 58) / 100.0;
+            if (Math.Abs(_theme.CalendarHeightShare - v) < 0.001) return;
+            _theme.CalendarHeightShare = v;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CalendarSizeLabel));
+            _onChanged();
+        }
+    }
+
+    public string CalendarSizeLabel
+    {
+        get
+        {
+            var cal = CalendarSizePercent;
+            var photo = 100.0 - cal;
+            return $"Naptár {cal:0}% · fényképek {photo:0}%";
+        }
+    }
+
+    public CalendarPanelAlignment CalendarAlignment
+    {
+        get => _theme.CalendarAlignment;
+        set
+        {
+            if (_theme.CalendarAlignment == value) return;
+            _theme.CalendarAlignment = value;
+            OnPropertyChanged();
+            _onChanged();
+        }
+    }
+
+    public double CalendarWidthPercent
+    {
+        get => Math.Clamp((_theme.CalendarWidthShare <= 0 ? 1.0 : _theme.CalendarWidthShare) * 100.0, 40, 100);
+        set
+        {
+            var v = Math.Clamp(value, 40, 100) / 100.0;
+            if (Math.Abs(_theme.CalendarWidthShare - v) < 0.001) return;
+            _theme.CalendarWidthShare = v;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(CalendarWidthLabel));
+            _onChanged();
+        }
+    }
+
+    public string CalendarWidthLabel =>
+        $"Naptár szélesség: {CalendarWidthPercent:0}%";
+
     public double PhotoBorderThickness
     {
         get => _theme.PhotoBorderThickness;

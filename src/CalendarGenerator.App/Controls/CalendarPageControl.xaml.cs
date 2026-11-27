@@ -64,10 +64,12 @@ public partial class CalendarPageControl : UserControl
         var assemblyDip = assemblyCm / 2.54 * 96.0;
         AssemblyRow.Height = new GridLength(assemblyDip);
         var contentHeight = Math.Max(200, pageSize.Height - assemblyDip);
-        // Larger photo band; title overlays the bottom so collage can extend under the month name.
-        var photoRatio = _theme.CalendarFormat == CalendarFormat.Compact ? 0.56 : 0.52;
-        var photoAreaHeight = Math.Max(160, contentHeight * photoRatio);
-        PhotoSection.Height = photoAreaHeight;
+        var contentWidth = Math.Max(1, pageSize.Width - 44);
+
+        ApplyPhotoCalendarSplit(contentHeight);
+        ApplyCalendarAlignment(contentWidth);
+
+        var photoAreaHeight = Math.Max(120, contentHeight * (1.0 - ClampCalendarShare(_theme.CalendarHeightShare)));
 
         InteractivePhotos.LayoutChanged -= OnInteractiveLayoutChanged;
         if (interactivePhotos)
@@ -90,11 +92,57 @@ public partial class CalendarPageControl : UserControl
             InteractivePhotos.Visibility = Visibility.Collapsed;
             InteractivePhotos.SetPhotos(Array.Empty<PhotoItem>());
             PhotoCanvas.Visibility = Visibility.Visible;
-            BuildPhotos(monthPhotos, collage, pageSize.Width - 44, photoAreaHeight);
+            BuildPhotos(monthPhotos, collage, contentWidth, photoAreaHeight);
         }
 
         BuildCalendarGrid(month);
         FinalizeEventLayout();
+    }
+
+    private void ApplyPhotoCalendarSplit(double contentHeight)
+    {
+        var calendarShare = ClampCalendarShare(_theme.CalendarHeightShare);
+        var photoShare = 1.0 - calendarShare;
+        PhotoRow.Height = new GridLength(photoShare, GridUnitType.Star);
+        CalendarRow.Height = new GridLength(calendarShare, GridUnitType.Star);
+        // Let star rows drive height (avoid fixed Height locking the photo band).
+        PhotoSection.Height = double.NaN;
+        PhotoSection.ClearValue(FrameworkElement.HeightProperty);
+    }
+
+    private void ApplyCalendarAlignment(double contentWidth)
+    {
+        var align = _theme.CalendarAlignment;
+        var widthShare = Math.Clamp(
+            _theme.CalendarWidthShare <= 0 ? 1.0 : _theme.CalendarWidthShare,
+            0.40,
+            1.0);
+
+        CalendarPanel.MaxWidth = contentWidth;
+        CalendarPanel.Width = contentWidth * widthShare;
+
+        // Near-full width + Stretch → fill the row; otherwise honor left/center/right.
+        if (align == CalendarPanelAlignment.Stretch && widthShare >= 0.995)
+        {
+            CalendarPanel.ClearValue(FrameworkElement.WidthProperty);
+            CalendarPanel.Width = double.NaN;
+            CalendarPanel.HorizontalAlignment = HorizontalAlignment.Stretch;
+            return;
+        }
+
+        CalendarPanel.HorizontalAlignment = align switch
+        {
+            CalendarPanelAlignment.Left => HorizontalAlignment.Left,
+            CalendarPanelAlignment.Right => HorizontalAlignment.Right,
+            CalendarPanelAlignment.Stretch => HorizontalAlignment.Center,
+            _ => HorizontalAlignment.Center
+        };
+    }
+
+    private static double ClampCalendarShare(double share)
+    {
+        if (share <= 0) return 0.41;
+        return Math.Clamp(share, 0.22, 0.58);
     }
 
     private CalendarStyleSpec _style = CalendarStyleSpec.FromFormat(CalendarFormat.Classic);
@@ -759,9 +807,9 @@ public partial class CalendarPageControl : UserControl
         Grid.SetRow(dayPanel, 0);
         grid.Children.Add(dayPanel);
 
-        if (_style.ShowNameDays && cell.NameDays.Count > 0)
+        if (_style.ShowNameDays && cell.NameDayLine.Count > 0)
         {
-            var nameText = string.Join(", ", cell.NameDays.Take(3));
+            var nameText = string.Join(", ", cell.NameDayLine.Take(3));
             var nameSize = Math.Clamp(_theme.NameDayFontSize, 6, 16);
             if (_theme.CalendarFormat == CalendarFormat.Poster)
                 nameSize = Math.Min(nameSize, 7.5);

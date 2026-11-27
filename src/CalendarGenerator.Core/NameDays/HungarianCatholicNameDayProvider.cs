@@ -5,8 +5,7 @@ namespace CalendarGenerator.Core.NameDays;
 /// <summary>
 /// Hungarian Catholic name-day calendar (fixed dates) based on the traditional
 /// Hungarian katolikus névnapjegyzék used in printed Catholic calendars.
-/// Movable feasts are merged from MovableFeastCalculator.
-/// SourceId is configurable via NameDayRegistry.
+/// Liturgical holidays are provided separately by <see cref="CatholicHolidayProvider"/>.
 /// </summary>
 public sealed class HungarianCatholicNameDayProvider : INameDayProvider
 {
@@ -17,21 +16,15 @@ public sealed class HungarianCatholicNameDayProvider : INameDayProvider
 
     public IReadOnlyList<string> GetNameDays(DateOnly date, string language)
     {
-        var names = new List<string>();
         if (FixedNames.TryGetValue((date.Month, date.Day), out var fixedNames))
-            names.AddRange(fixedNames);
-
-        var movable = MovableFeastCalculator.GetMovableFeasts(date.Year, language);
-        if (movable.TryGetValue(date, out var feast) && !names.Contains(feast, StringComparer.OrdinalIgnoreCase))
-            names.Insert(0, feast);
-
-        return names;
+            return fixedNames;
+        return Array.Empty<string>();
     }
 
     private static IReadOnlyDictionary<(int Month, int Day), string[]> BuildFixed()
     {
         var map = new Dictionary<(int, int), string[]>();
-        map[(1, 1)] = ["Újév", "Fruzsina"];
+        map[(1, 1)] = ["Fruzsina"];
         map[(1, 2)] = ["Ábel"];
         map[(1, 3)] = ["Genovéva", "Benjámin"];
         map[(1, 4)] = ["Titusz", "Leona"];

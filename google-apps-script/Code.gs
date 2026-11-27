@@ -129,6 +129,10 @@ function dispatchExternalApi_(action, args) {
       return adminListOrders(args[0], args[1]);
     case 'adminSetStatus':
       return adminSetStatus(args[0], args[1], args[2]);
+    case 'markClientReview':
+      return markClientReview(args[0]);
+    case 'setOrderStatus':
+      return setOrderStatus(args[0], args[1]);
     case 'getPreviewImageByOrderId':
       return getPreviewImageByOrderId(args[0]);
     case 'getPreviewImageByToken':
@@ -340,6 +344,7 @@ function createOrder(payload) {
     calendarFormatPref: payload.calendarFormatPref || 'portrait',
     paperSize: normalizePaperSize_(payload.paperSize),
     printFinish: normalizePrintFinish_(payload.printFinish),
+    quantity: normalizeQuantity_(payload.quantity),
     comments: payload.comments || '',
     events: sanitizeEvents_(payload.events || [], calendarYear),
     photos: [],
@@ -418,6 +423,7 @@ function updateOrderResolved_(ctx, payload) {
   if (payload.calendarFormatPref != null) record.calendarFormatPref = payload.calendarFormatPref;
   if (payload.paperSize != null) record.paperSize = normalizePaperSize_(payload.paperSize);
   if (payload.printFinish != null) record.printFinish = normalizePrintFinish_(payload.printFinish);
+  if (payload.quantity != null) record.quantity = normalizeQuantity_(payload.quantity);
   if (payload.calendarLanguage != null) record.calendarLanguage = payload.calendarLanguage;
   if (payload.comments != null) record.comments = payload.comments;
   if (payload.events) {
@@ -506,6 +512,15 @@ function uploadPhotosBatchUnlocked_(ctx, month, filePayloads) {
   var monthFolder = getChildFolder_(ctx.orderFolder, MONTH_FOLDERS[month - 1]);
   ctx.record.photos = ctx.record.photos || [];
 
+  // Avoid double-submit orphans: same original name in this month → replace, don't add another file.
+  var existingByName = {};
+  for (i = 0; i < ctx.record.photos.length; i++) {
+    var existing = ctx.record.photos[i];
+    if (Number(existing.month) !== month) continue;
+    var key = String(existing.originalFilename || '').toLowerCase();
+    if (key) existingByName[key] = existing;
+  }
+
   for (i = 0; i < toSave.length; i++) {
     var filePayload = toSave[i];
     if (!filePayload || !filePayload.dataBase64) continue;
@@ -518,25 +533,58 @@ function uploadPhotosBatchUnlocked_(ctx, month, filePayloads) {
       throw new Error('A fájl túl nagy (max. 10 MB): ' + (filePayload.name || ''));
     }
     var safeName = String(filePayload.name || 'photo.jpg').replace(/[\\\/]+/g, '_');
+    var nameKey = safeName.toLowerCase();
     var stored = Utilities.getUuid() + '_' + safeName;
     var blob = Utilities.newBlob(bytes, mime, stored);
+
+    var prior = existingByName[nameKey];
+    if (prior && prior.id) {
+      try {
+        DriveApp.getFileById(prior.id).setTrashed(true);
+      } catch (trashErr) {}
+      // Drop prior JSON entry — replaced below.
+      ctx.record.photos = ctx.record.photos.filter(function (p) {
+        return !(p && p.id === prior.id);
+      });
+      inMonth = Math.max(0, inMonth - 1);
+    }
+
+    // Also trash orphan Drive files with the same original suffix (failed prior retries).
+    trashMonthFilesWithOriginalName_(monthFolder, safeName);
+
     var file = monthFolder.createFile(blob);
     try {
       file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     } catch (shareErr) {}
-    ctx.record.photos.push({
+    var entry = {
       id: file.getId(),
       month: month,
       sortOrder: inMonth + i,
       originalFilename: safeName,
       mimeType: mime,
       sizeBytes: bytes.length
-    });
+    };
+    ctx.record.photos.push(entry);
+    existingByName[nameKey] = entry;
   }
 
   ctx.record.updatedAt = new Date().toISOString();
   writeRecord_(ctx.metaFolder, ctx.record);
   updateSheetRow_(ctx.record);
+}
+
+/** Remove Drive orphans named "{uuid}_{original}" for a given original filename. */
+function trashMonthFilesWithOriginalName_(monthFolder, originalFilename) {
+  var suffix = '_' + String(originalFilename || '');
+  if (suffix.length < 3) return;
+  var it = monthFolder.getFiles();
+  while (it.hasNext()) {
+    var f = it.next();
+    var n = f.getName() || '';
+    if (n === originalFilename || n.slice(-suffix.length) === suffix) {
+      try { f.setTrashed(true); } catch (e) {}
+    }
+  }
 }
 
 function deletePhoto(editToken, photoId) {
@@ -611,7 +659,17 @@ function adminListOrders(password, filters) {
   var sheet = openOrdersSheet_();
   var data = sheet.getDataRange().getValues();
   var orders = [];
-  var counts = { NEW: 0, IN_PROGRESS: 0, WAITING_FOR_CUSTOMER: 0, COMPLETED: 0, CANCELLED: 0, OTHER: 0 };
+  var counts = {
+    LEAD: 0,
+    NEW: 0,
+    IN_PROGRESS: 0,
+    CLIENT_REVIEW: 0,
+    WAITING_FOR_CUSTOMER: 0,
+    COMPLETED: 0,
+    CANCELLED: 0,
+    DEAD: 0,
+    OTHER: 0
+  };
 
   for (var r = 1; r < data.length; r++) {
     var row = data[r];
@@ -629,7 +687,8 @@ function adminListOrders(password, filters) {
       eventCount: Number(row[8] || 0),
       driveFolderUrl: String(row[9] || ''),
       updatedAt: String(row[10] || ''),
-      directFromOffice: officeRaw === 'YES' || officeRaw === 'TRUE' || officeRaw === '1'
+      directFromOffice: officeRaw === 'YES' || officeRaw === 'TRUE' || officeRaw === '1',
+      quantity: normalizeQuantity_(row[15])
     };
 
     if (filters.search) {
@@ -656,14 +715,48 @@ function adminListOrders(password, filters) {
 function adminSetStatus(password, orderId, status) {
   assertAdminPassword_(password);
   var allowed = {
+    LEAD: 1,
     NEW: 1,
     IN_PROGRESS: 1,
+    CLIENT_REVIEW: 1,
     WAITING_FOR_CUSTOMER: 1,
     COMPLETED: 1,
-    CANCELLED: 1
+    CANCELLED: 1,
+    DEAD: 1
   };
   if (!allowed[status]) throw new Error('Érvénytelen státusz.');
+  return setOrderStatusInternal_(orderId, status);
+}
 
+/**
+ * Desktop export → customer review: lock web uploads/events and show design preview.
+ * No admin password (only this one transition is allowed).
+ */
+function markClientReview(orderId) {
+  return setOrderStatusInternal_(orderId, 'CLIENT_REVIEW');
+}
+
+/**
+ * Desktop / automation: set any allowed order status (Sheet + Drive JSON).
+ * Keeps spreadsheet, review page, and local megrendeles.json in sync.
+ */
+function setOrderStatus(orderId, status) {
+  var next = String(status || '').toUpperCase().trim();
+  var allowed = {
+    LEAD: 1,
+    NEW: 1,
+    IN_PROGRESS: 1,
+    CLIENT_REVIEW: 1,
+    WAITING_FOR_CUSTOMER: 1,
+    COMPLETED: 1,
+    CANCELLED: 1,
+    DEAD: 1
+  };
+  if (!allowed[next]) throw new Error('Érvénytelen státusz: ' + status);
+  return setOrderStatusInternal_(orderId, next);
+}
+
+function setOrderStatusInternal_(orderId, status) {
   var sheet = openOrdersSheet_();
   var data = sheet.getDataRange().getValues();
   var found = false;
@@ -814,6 +907,19 @@ function buildReviewPayload_(ctx, editToken) {
 function enrichOrder_(ctx) {
   var order = publicOrder_(ctx.record);
   order.photos = enrichPhotos_(ctx.record.photos || []);
+  var isDead = String(order.status || '').toUpperCase() === 'DEAD';
+  if (isDead) {
+    return {
+      orderId: order.orderId,
+      status: 'DEAD',
+      hasPreview: false,
+      previewUrl: '',
+      photos: [],
+      events: [],
+      editable: false,
+      accessBlocked: true
+    };
+  }
   var previewFile = findPreviewFile_(ctx.orderFolder, ctx.metaFolder);
   order.hasPreview = !!previewFile;
   order.previewUrl = previewFile ? findPreviewUrl_(ctx.orderFolder, ctx.metaFolder) : '';
@@ -879,6 +985,9 @@ function getPreviewImageByToken(editToken) {
 }
 
 function buildPreviewImagePayload_(ctx) {
+  if (ctx && ctx.record && String(ctx.record.status || '').toUpperCase() === 'DEAD') {
+    throw new Error('A rendelése már nem elérhető.');
+  }
   var file = findPreviewFile_(ctx.orderFolder, ctx.metaFolder);
   if (!file) throw new Error('Az előnézet még nem készült el ehhez a rendeléshez.');
   var blob = file.getBlob();
@@ -903,6 +1012,9 @@ function servePreviewStrip_(e) {
       return htmlMessageOutput_('Hiányzik a rendelésszám vagy a token.', 'Előnézet');
     }
     var ctx = token ? loadOrderCtx_(token) : loadOrderCtxByOrderId_(orderId);
+    if (ctx && ctx.record && String(ctx.record.status || '').toUpperCase() === 'DEAD') {
+      return htmlMessageOutput_('A rendelése már nem elérhető.', 'Előnézet');
+    }
     var file = findPreviewFile_(ctx.orderFolder, ctx.metaFolder);
     if (!file) {
       return htmlMessageOutput_(
@@ -967,6 +1079,7 @@ function readRecord_(metaFolder) {
 }
 
 function writeRecord_(metaFolder, record) {
+  record.quantity = normalizeQuantity_(record.quantity);
   var content = JSON.stringify(record, null, 2);
   var files = metaFolder.getFilesByName('megrendeles.json');
   if (files.hasNext()) {
@@ -993,6 +1106,7 @@ function publicOrder_(record) {
     calendarFormatPref: record.calendarFormatPref,
     paperSize: normalizePaperSize_(record.paperSize),
     printFinish: normalizePrintFinish_(record.printFinish),
+    quantity: normalizeQuantity_(record.quantity),
     comments: record.comments,
     events: record.events || [],
     photos: record.photos || [],
@@ -1000,6 +1114,7 @@ function publicOrder_(record) {
     privacyConsent: record.privacyConsent,
     directFromOffice: !!record.directFromOffice,
     driveFolderUrl: record.driveFolderUrl,
+    driveFolderId: record.driveFolderId || '',
     createdAt: record.createdAt,
     updatedAt: record.updatedAt
   };
@@ -1048,6 +1163,14 @@ function normalizePrintFinish_(value) {
   return 'fenyes';
 }
 
+/** Identical calendars ordered; always at least 1. */
+function normalizeQuantity_(value) {
+  var n = Math.floor(Number(value));
+  if (!isFinite(n) || n < 1) return 1;
+  if (n > 99) return 99;
+  return n;
+}
+
 function maxPhotosForPaper_(paperSize) {
   return normalizePaperSize_(paperSize) === 'A5'
     ? MAX_PHOTOS_PER_MONTH_A5
@@ -1070,18 +1193,19 @@ function sheetRowValues_(record) {
     record.directFromOffice ? 'YES' : 'NO',
     normalizePaperSize_(record.paperSize),
     record.calendarFormatPref || 'portrait',
-    normalizePrintFinish_(record.printFinish)
+    normalizePrintFinish_(record.printFinish),
+    normalizeQuantity_(record.quantity)
   ];
 }
 
-var SHEET_COLUMN_COUNT_ = 15;
+var SHEET_COLUMN_COUNT_ = 16;
 
 function ensureSheetHeaders_(sheet) {
   if (sheet.getLastRow() === 0) {
     sheet.appendRow([
       'Order ID', 'Submission date', 'Customer name', 'Phone number', 'Email', 'Calendar year',
       'Order status', 'Number of photographs', 'Number of events', 'Google Drive folder URL', 'Last modification date',
-      'Direct from office', 'Paper size', 'Orientation', 'Print finish'
+      'Direct from office', 'Paper size', 'Orientation', 'Print finish', 'Quantity'
     ]);
     return;
   }
@@ -1098,6 +1222,9 @@ function ensureSheetHeaders_(sheet) {
   }
   if (!headers[14] || String(headers[14]).toLowerCase().indexOf('finish') < 0) {
     sheet.getRange(1, 15).setValue('Print finish');
+  }
+  if (!headers[15] || String(headers[15]).toLowerCase().indexOf('quant') < 0) {
+    sheet.getRange(1, 16).setValue('Quantity');
   }
 }
 

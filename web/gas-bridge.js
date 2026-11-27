@@ -23,6 +23,8 @@
     'adminLogin',
     'adminListOrders',
     'adminSetStatus',
+    'markClientReview',
+    'setOrderStatus',
     'getPreviewImageByOrderId',
     'getPreviewImageByToken'
   ];

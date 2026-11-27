@@ -429,7 +429,11 @@ public sealed class GoogleDriveOrderSyncService
         var downloaded = 0;
         var skipped = 0;
         var children = await ListChildrenAsync(service, folderId, foldersOnly: false, ct);
-        foreach (var child in children)
+
+        // Retry uploads leave multiple "{uuid}_{original}.jpg" — keep newest per original stem.
+        var filesToSync = DeduplicateDriveFilesByOriginalStem(children);
+
+        foreach (var child in filesToSync)
         {
             ct.ThrowIfCancellationRequested();
             if (child.MimeType == "application/vnd.google-apps.folder")
@@ -452,19 +456,22 @@ public sealed class GoogleDriveOrderSyncService
                 continue;
             }
 
-            // Keep desktop-only WhatsApp tracking when Drive JSON overwrites local metadata.
-            var preservedWhatsApp = forceRefresh ? TryReadLocalWhatsAppFlags(target) : null;
+            // Keep desktop-only fields when Drive JSON overwrites local metadata.
+            var preservedLocal = forceRefresh ? TryReadLocalDesktopFields(target) : null;
 
             progress?.Report(forceRefresh
                 ? $"Megrendelés JSON frissítése: {Path.GetFileName(target)}"
                 : $"Új fájl: {Path.GetFileName(target)}");
+
+            var get = service.Files.Get(child.Id);
+            get.SupportsAllDrives = true;
             await using (var stream = new FileStream(target, FileMode.Create, FileAccess.Write, FileShare.None))
             {
-                await service.Files.Get(child.Id).DownloadAsync(stream, ct);
+                await get.DownloadAsync(stream, ct);
             }
 
-            if (preservedWhatsApp is not null)
-                TryMergeLocalWhatsAppFlags(target, preservedWhatsApp);
+            if (preservedLocal is not null)
+                TryMergeLocalDesktopFields(target, preservedLocal);
 
             // Preserve Drive modified time locally for faster next-pass checks.
             if (child.ModifiedTimeDateTimeOffset is { } modified)
@@ -476,15 +483,121 @@ public sealed class GoogleDriveOrderSyncService
             downloaded++;
         }
 
+        // Remove local orphan duplicates left by earlier syncs (same original stem).
+        CleanupLocalStemDuplicates(localPath);
+
         return (downloaded, skipped);
     }
 
-    private sealed class WhatsAppFlagsSnapshot
+    /// <summary>
+    /// Upload retries create uuid_original.jpg copies. Keep folders + one file per original stem (newest).
+    /// </summary>
+    private static List<Google.Apis.Drive.v3.Data.File> DeduplicateDriveFilesByOriginalStem(
+        IEnumerable<Google.Apis.Drive.v3.Data.File> children)
+    {
+        var passthrough = new List<Google.Apis.Drive.v3.Data.File>();
+        var bestByStem = new Dictionary<string, Google.Apis.Drive.v3.Data.File>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var child in children)
+        {
+            if (child.MimeType == "application/vnd.google-apps.folder"
+                || child.MimeType?.StartsWith("application/vnd.google-apps.", StringComparison.Ordinal) == true)
+            {
+                passthrough.Add(child);
+                continue;
+            }
+
+            var stem = OriginalStemFromStoredName(child.Name);
+            if (string.IsNullOrWhiteSpace(stem))
+            {
+                passthrough.Add(child);
+                continue;
+            }
+
+            if (!bestByStem.TryGetValue(stem, out var existing))
+            {
+                bestByStem[stem] = child;
+                continue;
+            }
+
+            var existingTime = existing.ModifiedTimeDateTimeOffset ?? DateTimeOffset.MinValue;
+            var childTime = child.ModifiedTimeDateTimeOffset ?? DateTimeOffset.MinValue;
+            if (childTime >= existingTime)
+                bestByStem[stem] = child;
+        }
+
+        passthrough.AddRange(bestByStem.Values);
+        return passthrough;
+    }
+
+    internal static string OriginalStemFromStoredName(string? fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName))
+            return string.Empty;
+
+        var name = Path.GetFileName(fileName);
+        // "{guid}_{original}" from Apps Script uploads
+        var underscore = name.IndexOf('_');
+        if (underscore > 0)
+        {
+            var prefix = name[..underscore];
+            if (Guid.TryParse(prefix, out _))
+                return name[(underscore + 1)..];
+        }
+
+        return name;
+    }
+
+    private static void CleanupLocalStemDuplicates(string folderPath)
+    {
+        if (!Directory.Exists(folderPath))
+            return;
+
+        string[] images;
+        try
+        {
+            images = Directory.GetFiles(folderPath)
+                .Where(f =>
+                {
+                    var ext = Path.GetExtension(f).ToLowerInvariant();
+                    return ext is ".jpg" or ".jpeg" or ".png" or ".webp" or ".bmp";
+                })
+                .ToArray();
+        }
+        catch
+        {
+            return;
+        }
+
+        foreach (var group in images.GroupBy(OriginalStemFromStoredName, StringComparer.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(group.Key) || group.Count() <= 1)
+                continue;
+
+            var ordered = group
+                .Select(p => new FileInfo(p))
+                .OrderByDescending(fi => fi.LastWriteTimeUtc)
+                .ThenByDescending(fi => fi.Length)
+                .ToList();
+
+            foreach (var dup in ordered.Skip(1))
+            {
+                try { dup.Delete(); }
+                catch { /* best-effort */ }
+            }
+        }
+    }
+
+    private sealed class LocalDesktopFieldsSnapshot
     {
         public bool WhatsAppVerified { get; init; }
         public string WhatsAppVerifiedPhone { get; init; } = string.Empty;
         public bool WhatsAppWelcomeSent { get; init; }
         public bool WhatsAppReviewSent { get; init; }
+        public string LinkedProjectId { get; init; } = string.Empty;
+        public string LocalNotes { get; init; } = string.Empty;
+        public string Status { get; init; } = string.Empty;
+        public string UpdatedAt { get; init; } = string.Empty;
     }
 
     private static readonly JsonSerializerOptions OrderJsonOptions = new()
@@ -494,7 +607,7 @@ public sealed class GoogleDriveOrderSyncService
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    private static WhatsAppFlagsSnapshot? TryReadLocalWhatsAppFlags(string path)
+    private static LocalDesktopFieldsSnapshot? TryReadLocalDesktopFields(string path)
     {
         if (!File.Exists(path))
             return null;
@@ -504,14 +617,21 @@ public sealed class GoogleDriveOrderSyncService
             if (order is null)
                 return null;
             if (!order.WhatsAppVerified && !order.WhatsAppWelcomeSent && !order.WhatsAppReviewSent
-                && string.IsNullOrWhiteSpace(order.WhatsAppVerifiedPhone))
+                && string.IsNullOrWhiteSpace(order.WhatsAppVerifiedPhone)
+                && string.IsNullOrWhiteSpace(order.LinkedProjectId)
+                && string.IsNullOrWhiteSpace(order.LocalNotes)
+                && string.IsNullOrWhiteSpace(order.Status))
                 return null;
-            return new WhatsAppFlagsSnapshot
+            return new LocalDesktopFieldsSnapshot
             {
                 WhatsAppVerified = order.WhatsAppVerified,
                 WhatsAppVerifiedPhone = order.WhatsAppVerifiedPhone ?? string.Empty,
                 WhatsAppWelcomeSent = order.WhatsAppWelcomeSent,
-                WhatsAppReviewSent = order.WhatsAppReviewSent
+                WhatsAppReviewSent = order.WhatsAppReviewSent,
+                LinkedProjectId = order.LinkedProjectId ?? string.Empty,
+                LocalNotes = order.LocalNotes ?? string.Empty,
+                Status = order.Status ?? string.Empty,
+                UpdatedAt = order.UpdatedAt ?? string.Empty
             };
         }
         catch
@@ -520,7 +640,7 @@ public sealed class GoogleDriveOrderSyncService
         }
     }
 
-    private static void TryMergeLocalWhatsAppFlags(string path, WhatsAppFlagsSnapshot local)
+    private static void TryMergeLocalDesktopFields(string path, LocalDesktopFieldsSnapshot local)
     {
         try
         {
@@ -528,7 +648,7 @@ public sealed class GoogleDriveOrderSyncService
             if (order is null)
                 return;
 
-            // Local desktop flags win — Drive/GAS JSON does not track WhatsApp yet.
+            // Local desktop fields win — Drive/GAS JSON does not track these yet.
             order.WhatsAppVerified = local.WhatsAppVerified || order.WhatsAppVerified;
             order.WhatsAppWelcomeSent = local.WhatsAppWelcomeSent || order.WhatsAppWelcomeSent;
             order.WhatsAppReviewSent = local.WhatsAppReviewSent || order.WhatsAppReviewSent;
@@ -537,6 +657,18 @@ public sealed class GoogleDriveOrderSyncService
             else if (string.IsNullOrWhiteSpace(order.WhatsAppVerifiedPhone))
                 order.WhatsAppVerifiedPhone = string.Empty;
 
+            if (!string.IsNullOrWhiteSpace(local.LinkedProjectId))
+                order.LinkedProjectId = local.LinkedProjectId;
+
+            // Always restore local-only operator notes (Drive/web never owns this field).
+            order.LocalNotes = local.LocalNotes ?? string.Empty;
+
+            // Prefer newer timestamp so CLIENT_REVIEW→NEW downgrades from desktop are kept.
+            order.Status = PreferStatus(local.Status, local.UpdatedAt, order.Status, order.UpdatedAt);
+
+            // Keep the newer UpdatedAt so local note / desktop edits stay on top of the list.
+            order.UpdatedAt = PreferNewerTimestamp(local.UpdatedAt, order.UpdatedAt);
+
             File.WriteAllText(path, JsonSerializer.Serialize(order, OrderJsonOptions));
         }
         catch
@@ -544,6 +676,60 @@ public sealed class GoogleDriveOrderSyncService
             // best-effort; sync still succeeded with Drive content
         }
     }
+
+    private static string PreferStatus(
+        string? local,
+        string? localUpdatedAt,
+        string? incoming,
+        string? incomingUpdatedAt)
+    {
+        var a = (local ?? string.Empty).Trim();
+        var b = (incoming ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(a)) return b;
+        if (string.IsNullOrWhiteSpace(b)) return a;
+
+        if (TryParseTime(localUpdatedAt, out var localTime)
+            && TryParseTime(incomingUpdatedAt, out var incomingTime))
+        {
+            if (localTime > incomingTime) return a;
+            if (incomingTime > localTime) return b;
+        }
+
+        // Same/unknown time: keep the further workflow status.
+        return StatusRank(a) >= StatusRank(b) ? a : b;
+    }
+
+    private static string PreferNewerTimestamp(string? local, string? incoming)
+    {
+        var a = (local ?? string.Empty).Trim();
+        var b = (incoming ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(a)) return b;
+        if (string.IsNullOrWhiteSpace(b)) return a;
+        if (TryParseTime(a, out var localTime) && TryParseTime(b, out var incomingTime))
+            return localTime >= incomingTime ? a : b;
+        return a;
+    }
+
+    private static bool TryParseTime(string? raw, out DateTimeOffset value)
+    {
+        value = default;
+        return !string.IsNullOrWhiteSpace(raw)
+               && DateTimeOffset.TryParse(raw, out value);
+    }
+
+    private static int StatusRank(string status) =>
+        status.ToUpperInvariant() switch
+        {
+            "LEAD" => 1,
+            "NEW" => 2,
+            "IN_PROGRESS" => 3,
+            "CLIENT_REVIEW" => 4,
+            "WAITING_FOR_CUSTOMER" => 5,
+            "COMPLETED" => 6,
+            "CANCELLED" => 7,
+            "DEAD" => 8,
+            _ => 0
+        };
 
     /// <summary>
     /// Order metadata must always be re-pulled — photos can skip via MD5, but events/status live here.

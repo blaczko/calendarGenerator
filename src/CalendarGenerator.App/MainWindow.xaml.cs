@@ -19,6 +19,18 @@ public partial class MainWindow : Window
 
     private MainViewModel Vm => (MainViewModel)DataContext;
 
+    private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+    {
+        try
+        {
+            Vm.FlushPendingSaveAsync().GetAwaiter().GetResult();
+        }
+        catch
+        {
+            // best-effort
+        }
+    }
+
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
         EnsurePreviewPages();
@@ -122,7 +134,7 @@ public partial class MainWindow : Window
         foreach (var page in _previewPages)
             page.RefreshInteractivePhotos();
         Vm.NotifyPhotoLayoutChanged();
-        Vm.StatusMessage = "Vágás mentve.";
+        Vm.StatusMessage = "Vágás mentve — automatikus mentés folyamatban.";
     }
 
     private void Window_DragOver(object sender, DragEventArgs e)

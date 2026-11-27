@@ -23,9 +23,9 @@
 
             <Grid x:Name="RootGrid" Grid.Row="1" Margin="22,6,22,18" ClipToBounds="False">
                 <Grid.RowDefinitions>
-                    <!-- Larger photo band; month title overlays the bottom so photos can sit under it -->
-                    <RowDefinition Height="1.45*" />
-                    <RowDefinition Height="1.0*" />
+                    <!-- Ratios set in code from theme CalendarHeightShare (smaller calendar → larger photos). -->
+                    <RowDefinition x:Name="PhotoRow" Height="1.45*" />
+                    <RowDefinition x:Name="CalendarRow" Height="1.0*" />
                 </Grid.RowDefinitions>
 
                 <!-- Photo collage (static canvas for PDF, interactive editor for Preview) -->

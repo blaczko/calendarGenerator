@@ -40,6 +40,15 @@ public enum HeaderStyleMode
     None = 4
 }
 
+/// <summary>Horizontal placement of the calendar panel under the photos.</summary>
+public enum CalendarPanelAlignment
+{
+    Stretch = 0,
+    Left = 1,
+    Center = 2,
+    Right = 3
+}
+
 public static class CalendarFormatInfo
 {
     public static IReadOnlyList<(CalendarFormat Format, string Name, string Description)> All { get; } =

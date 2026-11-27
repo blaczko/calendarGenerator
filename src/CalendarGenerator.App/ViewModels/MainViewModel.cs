@@ -61,7 +61,7 @@ public partial class MainViewModel : ObservableObject
         RefreshPhotos();
         RefreshOrders();
         _ = RefreshPreviewAsync();
-        ScheduleAutoSave();
+        // Do not autosave the empty startup project — that spawned duplicate "Új naptár" folders.
     }
 
     public IReadOnlyList<int> Years { get; }
@@ -74,6 +74,14 @@ public partial class MainViewModel : ObservableObject
 
     public IReadOnlyList<FormatOption> CalendarFormats { get; } =
         CalendarFormatInfo.All.Select(x => new FormatOption(x.Format, x.Name, x.Description)).ToList();
+
+    public IReadOnlyList<CalendarAlignOption> CalendarAlignments { get; } =
+    [
+        new(CalendarPanelAlignment.Stretch, "Teljes szélesség"),
+        new(CalendarPanelAlignment.Left, "Balra"),
+        new(CalendarPanelAlignment.Center, "Középre"),
+        new(CalendarPanelAlignment.Right, "Jobbra")
+    ];
 
     public FormatOption? SelectedCalendarFormat
     {
@@ -124,11 +132,12 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _orderSearch = string.Empty;
     [ObservableProperty] private OrderRecord? _selectedOrder;
     [ObservableProperty] private string _activeOrderId = "—";
+    [ObservableProperty] private bool _showHiddenOrders;
     private bool _suppressTemplateApply;
 
     public ObservableCollection<OrderRecord> FilteredOrders { get; } = new();
     public IReadOnlyList<string> OrderStatuses { get; } =
-        ["LEAD", "NEW", "IN_PROGRESS", "WAITING_FOR_CUSTOMER", "COMPLETED", "CANCELLED"];
+        ["LEAD", "NEW", "IN_PROGRESS", "CLIENT_REVIEW", "WAITING_FOR_CUSTOMER", "COMPLETED", "CANCELLED", "DEAD"];
 
     public bool CanDeleteSelectedTemplate =>
         Templates.FirstOrDefault(t => t.Id == SelectedTemplateId)?.IsCustom == true;
@@ -154,6 +163,8 @@ public partial class MainViewModel : ObservableObject
     }
 
     partial void OnOrderSearchChanged(string value) => ApplyOrderFilter();
+
+    partial void OnShowHiddenOrdersChanged(bool value) => ApplyOrderFilter();
 
     partial void OnSelectedMonthChanged(int value)
     {
@@ -267,8 +278,13 @@ public partial class MainViewModel : ObservableObject
     private void ApplyOrderFilter()
     {
         var q = (OrderSearch ?? string.Empty).Trim();
+        var selectedId = SelectedOrder?.OrderId;
         FilteredOrders.Clear();
         IEnumerable<OrderRecord> src = _allOrders;
+
+        if (!ShowHiddenOrders)
+            src = src.Where(o => !IsHiddenStatus(o.Status));
+
         if (!string.IsNullOrWhiteSpace(q))
         {
             src = src.Where(o =>
@@ -276,12 +292,26 @@ public partial class MainViewModel : ObservableObject
                 (o.FullName?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 (o.Phone?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
                 (o.Email?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
-                (o.Status?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false));
+                (o.Status?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false) ||
+                (o.LocalNotes?.Contains(q, StringComparison.OrdinalIgnoreCase) ?? false));
         }
 
-        foreach (var o in src)
+        foreach (var o in src
+                     .OrderByDescending(LocalOrderRepository.LastModifiedKey)
+                     .ThenByDescending(o => o.OrderId))
             FilteredOrders.Add(o);
+
+        // Keep selection if still visible; otherwise clear when a DEAD order was hidden.
+        if (!string.IsNullOrWhiteSpace(selectedId)
+            && FilteredOrders.All(o =>
+                !string.Equals(o.OrderId, selectedId, StringComparison.OrdinalIgnoreCase)))
+        {
+            SelectedOrder = null;
+        }
     }
+
+    private static bool IsHiddenStatus(string? status) =>
+        string.Equals(status, "DEAD", StringComparison.OrdinalIgnoreCase);
 
     [RelayCommand]
     private async Task SyncOrdersFromDriveAsync()
@@ -363,7 +393,7 @@ public partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void SaveSelectedOrder()
+    private async Task SaveSelectedOrderAsync()
     {
         if (SelectedOrder is null)
         {
@@ -381,8 +411,22 @@ public partial class MainViewModel : ObservableObject
             }
 
             SyncWhatsAppVerifiedPhone(SelectedOrder);
+            SelectedOrder.UpdatedAt = DateTime.UtcNow.ToString("O");
             _orderRepo.Save(SelectedOrder);
-            StatusMessage = $"Mentve: {SelectedOrder.OrderId}";
+
+            // Push status to Google Sheet + Drive JSON so review page sees the same value.
+            try
+            {
+                await GasApiClient.SetOrderStatusAsync(SelectedOrder.OrderId, SelectedOrder.Status);
+                StatusMessage = $"Mentve + státusz szinkron: {SelectedOrder.OrderId} → {SelectedOrder.Status}";
+            }
+            catch (Exception syncEx)
+            {
+                StatusMessage =
+                    $"Helyben mentve: {SelectedOrder.OrderId}. Státusz szinkron hiba: {syncEx.Message}";
+            }
+
+            ApplyOrderFilter();
         }
         catch (Exception ex)
         {
@@ -402,9 +446,23 @@ public partial class MainViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            Project = new CalendarProject();
-            _orderLoader.ApplyOrderToProject(Project, SelectedOrder);
+            var restored = await TryLoadSavedProjectForOrderAsync(SelectedOrder);
+            if (restored is not null)
+            {
+                Project = restored;
+                Project.LinkedOrderId = SelectedOrder.OrderId;
+                _orderLoader.RefreshOrderMetadataKeepingEdits(Project, SelectedOrder);
+                StatusMessage = $"Megrendelés betöltve (mentett szerkesztéssel): {SelectedOrder.OrderId}";
+            }
+            else
+            {
+                Project = new CalendarProject();
+                _orderLoader.ApplyOrderToProject(Project, SelectedOrder);
+                StatusMessage = $"Megrendelés megnyitva: {SelectedOrder.OrderId}";
+            }
+
             ActiveOrderId = SelectedOrder.OrderId;
+            LinkOrderToProject(SelectedOrder, Project);
             SelectedPaperKind = Project.Paper.Kind;
             SelectedOrientation = Project.Paper.Orientation;
             SelectedMonth = 1;
@@ -413,9 +471,9 @@ public partial class MainViewModel : ObservableObject
             RefreshEvents();
             RefreshPhotos();
             await RefreshPreviewAsync();
-            ScheduleAutoSave();
+            // Persist link + project immediately so reopen always finds this Id.
+            await PersistOpenProjectAsync();
             CurrentPage = NavPage.Photos;
-            StatusMessage = $"Megrendelés megnyitva: {SelectedOrder.OrderId}";
         }
         catch (Exception ex)
         {
@@ -424,6 +482,65 @@ public partial class MainViewModel : ObservableObject
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    private async Task<CalendarProject?> TryLoadSavedProjectForOrderAsync(OrderRecord order)
+    {
+        // 1) Explicit link on the order (strongest — survives duplicate project folders).
+        CalendarProject? byLink = null;
+        if (!string.IsNullOrWhiteSpace(order.LinkedProjectId))
+            byLink = await _store.LoadByIdAsync(order.LinkedProjectId);
+
+        CalendarProject? beside = null;
+        // 2) Mirror beside the order folder.
+        if (!string.IsNullOrWhiteSpace(order.LocalFolderPath))
+        {
+            var besideOrder = Path.Combine(order.LocalFolderPath, "00_Megrendelo_adatai", "project.json");
+            if (File.Exists(besideOrder))
+                beside = await _store.LoadAsync(besideOrder);
+        }
+
+        // 3) Documents projects matched by LinkedOrderId / name.
+        var fromDocs = await _store.FindByOrderIdAsync(order.OrderId);
+
+        // Prefer the explicitly linked project when it exists; otherwise the richest edits.
+        CalendarProject? best;
+        if (byLink is not null)
+        {
+            // If mirror/docs have clearly richer edits (legacy duplicates), prefer those
+            // and retarget the order link on save.
+            var richest = ProjectStore.PickRichest(byLink, beside, fromDocs);
+            best = richest ?? byLink;
+        }
+        else
+        {
+            best = ProjectStore.PickRichest(beside, fromDocs);
+        }
+
+        if (best is not null)
+            best.LinkedOrderId = order.OrderId;
+        return best;
+    }
+
+    private void LinkOrderToProject(OrderRecord order, CalendarProject project)
+    {
+        project.LinkedOrderId = order.OrderId;
+        var id = project.Id.ToString("N");
+        if (string.Equals(order.LinkedProjectId, id, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        order.LinkedProjectId = id;
+        if (string.IsNullOrWhiteSpace(order.LocalFolderPath))
+            return;
+
+        try
+        {
+            _orderRepo.Save(order);
+        }
+        catch
+        {
+            // project save still keeps LinkedOrderId; link rewrite is best-effort
         }
     }
 
@@ -535,6 +652,7 @@ public partial class MainViewModel : ObservableObject
                     month.Photos.Add(new PhotoItem
                     {
                         SourcePath = prepared.Path,
+                        OriginalFileName = Path.GetFileName(path),
                         AspectRatio = prepared.AspectRatio
                     });
                     added++;
@@ -680,7 +798,7 @@ public partial class MainViewModel : ObservableObject
         var month = _calendarEngine.BuildMonth(Project, monthNumber);
         var monthPhotos = Project.GetMonth(monthNumber);
         var theme = monthPhotos.GetOrCreateTheme(_templates, Project.CustomTemplates);
-        var (photoW, photoH) = PageRenderService.GetPhotoAreaSize(size);
+        var (photoW, photoH) = PageRenderService.GetPhotoAreaSize(size, theme);
         var collage = new CollageEngine().Build(monthPhotos.Photos, photoW / photoH);
 
         control.Width = size.Width;
@@ -906,7 +1024,7 @@ public partial class MainViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            var path = await _store.SaveAsync(Project);
+            var path = await PersistOpenProjectAsync();
             StatusMessage = $"Projekt mentve: {path}";
         }
         catch (Exception ex)
@@ -917,6 +1035,44 @@ public partial class MainViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    private async Task<string> PersistOpenProjectAsync(CancellationToken ct = default)
+    {
+        if (!string.IsNullOrWhiteSpace(ActiveOrderId) && ActiveOrderId != "—")
+            Project.LinkedOrderId = ActiveOrderId;
+
+        var path = await _store.SaveAsync(Project, ct);
+
+        // Mirror beside the order + keep order.LinkedProjectId pointing at this project.
+        var order = ResolveOpenOrder();
+        if (order is not null)
+        {
+            LinkOrderToProject(order, Project);
+
+            if (!string.IsNullOrWhiteSpace(order.LocalFolderPath))
+            {
+                var metaDir = Path.Combine(order.LocalFolderPath, "00_Megrendelo_adatai");
+                Directory.CreateDirectory(metaDir);
+                var mirror = Path.Combine(metaDir, "project.json");
+                File.Copy(path, mirror, overwrite: true);
+            }
+        }
+
+        return path;
+    }
+
+    private OrderRecord? ResolveOpenOrder()
+    {
+        if (!string.IsNullOrWhiteSpace(ActiveOrderId) && ActiveOrderId != "—")
+        {
+            var match = _allOrders.FirstOrDefault(o =>
+                string.Equals(o.OrderId, ActiveOrderId, StringComparison.OrdinalIgnoreCase));
+            if (match is not null)
+                return match;
+        }
+
+        return SelectedOrder;
     }
 
     [RelayCommand]
@@ -1031,25 +1187,36 @@ public partial class MainViewModel : ObservableObject
                 }
             });
 
+            // Persist crops/templates before export so reopen matches what was printed.
+            await PersistOpenProjectAsync();
+
             var (clean, previewStrip) = await _pdfExport.ExportOrderPairAsync(
                 Project,
                 _appSettings.PdfOutputFolder,
                 orderId,
                 progress);
 
+            var openOrder = ResolveOpenOrder();
             // Keep a copy next to the order metadata for local review / re-upload.
-            if (SelectedOrder is not null && !string.IsNullOrWhiteSpace(SelectedOrder.LocalFolderPath))
+            if (openOrder is not null && !string.IsNullOrWhiteSpace(openOrder.LocalFolderPath))
             {
-                var metaDir = Path.Combine(SelectedOrder.LocalFolderPath, "00_Megrendelo_adatai");
+                var metaDir = Path.Combine(openOrder.LocalFolderPath, "00_Megrendelo_adatai");
                 Directory.CreateDirectory(metaDir);
                 File.Copy(previewStrip, Path.Combine(metaDir, "preview_strip.jpg"), overwrite: true);
             }
 
             var driveNote = string.Empty;
-            var driveFolderId = ResolveDriveFolderId(SelectedOrder);
-            if (!string.IsNullOrWhiteSpace(driveFolderId) &&
-                _appSettings.GoogleDriveConnected &&
-                !string.IsNullOrWhiteSpace(_appSettings.GoogleClientId))
+            var driveFolderId = ResolveDriveFolderId(openOrder);
+            if (string.IsNullOrWhiteSpace(driveFolderId))
+            {
+                driveNote = "\n\nDrive feltöltés kihagyva: nincs Drive mappa azonosító a megrendelésen." +
+                            "\nFuttasson Drive szinkront, majd exportáljon újra.";
+            }
+            else if (!_appSettings.GoogleDriveConnected || string.IsNullOrWhiteSpace(_appSettings.GoogleClientId))
+            {
+                driveNote = "\n\nDrive feltöltés kihagyva: a Drive nincs csatlakoztatva a beállításokban.";
+            }
+            else
             {
                 try
                 {
@@ -1059,6 +1226,10 @@ public partial class MainViewModel : ObservableObject
                         previewStrip,
                         progress);
                     driveNote = "\n\nElőnézet feltöltve a Drive-ra (web áttekintő oldal).";
+
+                    // Lock customer web edits and show design preview only.
+                    await MarkOrderClientReviewAsync(openOrder, orderId, progress);
+                    driveNote += "\nStátusz: CLIENT_REVIEW (ügyfél áttekintés).";
                 }
                 catch (Exception uploadEx)
                 {
@@ -1083,6 +1254,53 @@ public partial class MainViewModel : ObservableObject
         {
             IsBusy = false;
         }
+    }
+
+    private async Task MarkOrderClientReviewAsync(
+        OrderRecord? order,
+        string orderId,
+        IProgress<string>? progress)
+    {
+        ApplyLocalStatus(orderId, "CLIENT_REVIEW", order);
+        progress?.Report("Státusz: CLIENT_REVIEW…");
+        try
+        {
+            await GasApiClient.SetOrderStatusAsync(orderId, "CLIENT_REVIEW");
+            ApplyLocalStatus(orderId, "CLIENT_REVIEW", order);
+            ApplyOrderFilter();
+            OnPropertyChanged(nameof(SelectedOrder));
+        }
+        catch (Exception ex)
+        {
+            // Preview is already up; sheet status can be set manually if GAS deploy lags.
+            progress?.Report("Státusz frissítés figyelmeztetés: " + ex.Message);
+        }
+    }
+
+    private void ApplyLocalStatus(string orderId, string status, OrderRecord? preferred = null)
+    {
+        void set(OrderRecord o)
+        {
+            o.Status = status;
+            if (!string.IsNullOrWhiteSpace(o.LocalFolderPath))
+            {
+                try { _orderRepo.Save(o); }
+                catch { /* best-effort */ }
+            }
+        }
+
+        if (preferred is not null)
+            set(preferred);
+
+        foreach (var o in _allOrders)
+        {
+            if (string.Equals(o.OrderId, orderId, StringComparison.OrdinalIgnoreCase))
+                set(o);
+        }
+
+        if (SelectedOrder is not null
+            && string.Equals(SelectedOrder.OrderId, orderId, StringComparison.OrdinalIgnoreCase))
+            SelectedOrder.Status = status;
     }
 
     private static string ResolveDriveFolderId(OrderRecord? order)
@@ -1168,7 +1386,7 @@ public partial class MainViewModel : ObservableObject
             try
             {
                 await Task.Delay(1500, token);
-                await _store.SaveAsync(Project, token);
+                await PersistOpenProjectAsync(token);
                 await Application.Current.Dispatcher.InvokeAsync(() =>
                 {
                     if (!IsBusy)
@@ -1183,6 +1401,32 @@ public partial class MainViewModel : ObservableObject
         }, token);
     }
 
+    /// <summary>Flush pending edits immediately (app close / restart).</summary>
+    public async Task FlushPendingSaveAsync()
+    {
+        _autoSaveCts?.Cancel();
+        try
+        {
+            // Skip empty untitled startup project.
+            if (string.IsNullOrWhiteSpace(ActiveOrderId) || ActiveOrderId == "—")
+            {
+                if (Project.Months.All(m => m.Photos.Count == 0) && Project.CustomTemplates.Count == 0)
+                    return;
+            }
+
+            await PersistOpenProjectAsync();
+        }
+        catch
+        {
+            // best-effort on shutdown
+        }
+    }
+
+}
+
+public sealed record CalendarAlignOption(CalendarPanelAlignment Value, string Name)
+{
+    public override string ToString() => Name;
 }
 
 public sealed record MonthOption(int Month, string Name)

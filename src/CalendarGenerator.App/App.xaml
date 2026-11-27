@@ -5,6 +5,7 @@
              >
     <Application.Resources>
         <converters:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <converters:OrderStatusBackgroundConverter x:Key="OrderStatusBg" />
         <converters:InvertBoolConverter x:Key="InvertBool" />
         <converters:HexToBrushConverter x:Key="HexToBrush" />
         <converters:BoolToHuYesNoConverter x:Key="BoolToHuYesNo" />

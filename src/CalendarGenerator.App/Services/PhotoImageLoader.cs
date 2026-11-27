@@ -18,13 +18,7 @@ public static class PhotoImageLoader
 
         try
         {
-            var bi = new BitmapImage();
-            bi.BeginInit();
-            bi.CacheOption = BitmapCacheOption.OnLoad;
-            bi.UriSource = new Uri(path);
-            bi.DecodePixelWidth = Math.Max(64, decodePixelWidth);
-            bi.EndInit();
-            bi.Freeze();
+            var bi = SharedImageLoader.LoadBitmap(path, Math.Max(64, decodePixelWidth));
 
             if (IsFullFrame(photo))
                 return bi;

@@ -70,11 +70,13 @@ public sealed class CalendarEngine
 
             var date = new DateOnly(year, month, dayIndex);
             eventsByDay.TryGetValue(dayIndex, out var dayEvents);
+            var holidays = CatholicHolidayProvider.GetHolidays(date, project.Language);
 
             cells.Add(new DayCellModel
             {
                 Date = date,
                 NameDays = _nameDayProvider.GetNameDays(date, project.Language),
+                Holidays = holidays,
                 Events = dayEvents ?? Array.Empty<string>()
             });
         }

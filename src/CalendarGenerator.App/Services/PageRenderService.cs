@@ -26,13 +26,15 @@ public sealed class PageRenderService
         return new Size(widthDip, heightDip);
     }
 
-    public static (double Width, double Height) GetPhotoAreaSize(Size pageSize)
+    public static (double Width, double Height) GetPhotoAreaSize(Size pageSize, PageTheme? theme = null)
     {
         const double assemblyCm = 1.2;
         var assemblyDip = assemblyCm / 2.54 * 96.0;
         var contentHeight = Math.Max(200, pageSize.Height - assemblyDip);
-        // Keep in sync with CalendarPageControl photo area ratio (~0.52).
-        var photoAreaHeight = Math.Max(120, contentHeight * 0.52);
+        var calendarShare = theme?.CalendarHeightShare ?? 0.41;
+        if (calendarShare <= 0) calendarShare = 0.41;
+        calendarShare = Math.Clamp(calendarShare, 0.22, 0.58);
+        var photoAreaHeight = Math.Max(120, contentHeight * (1.0 - calendarShare));
         return (Math.Max(1, pageSize.Width - 44), photoAreaHeight);
     }
 
@@ -41,7 +43,7 @@ public sealed class PageRenderService
         var size = GetPageSizeDip(project.Paper);
         var monthPhotos = project.GetMonth(month.Month);
         var theme = monthPhotos.GetOrCreateTheme(_templates, project.CustomTemplates);
-        var (photoW, photoH) = GetPhotoAreaSize(size);
+        var (photoW, photoH) = GetPhotoAreaSize(size, theme);
         var collage = _collageEngine.Build(monthPhotos.Photos, photoW / photoH);
 
         var control = new CalendarPageControl();

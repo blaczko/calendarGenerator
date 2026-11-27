@@ -10,6 +10,9 @@ public sealed class PhotoItem
     /// <summary>Optional path to a project-local copy.</summary>
     public string? ProjectCopyPath { get; set; }
 
+    /// <summary>Original file name from the order folder (stable across project copies).</summary>
+    public string? OriginalFileName { get; set; }
+
     public double AspectRatio { get; set; } = 1.0;
     public bool IsPortrait => AspectRatio < 1.0;
 

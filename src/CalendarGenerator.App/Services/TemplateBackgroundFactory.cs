@@ -62,13 +62,7 @@ public static class TemplateBackgroundFactory
 
         try
         {
-            var bi = new BitmapImage();
-            bi.BeginInit();
-            bi.CacheOption = BitmapCacheOption.OnLoad;
-            bi.UriSource = new Uri(path);
-            bi.DecodePixelWidth = Math.Max(800, (int)width);
-            bi.EndInit();
-            bi.Freeze();
+            var bi = SharedImageLoader.LoadBitmap(path, Math.Max(800, (int)width));
 
             var imageBrush = new ImageBrush(bi)
             {

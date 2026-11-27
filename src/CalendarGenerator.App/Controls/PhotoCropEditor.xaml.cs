@@ -5,6 +5,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
+using CalendarGenerator.App.Services;
 using CalendarGenerator.Core.Models;
 
 namespace CalendarGenerator.App.Controls;
@@ -63,14 +64,7 @@ public partial class PhotoCropEditor : UserControl
 
         try
         {
-            var bi = new BitmapImage();
-            bi.BeginInit();
-            bi.CacheOption = BitmapCacheOption.OnLoad;
-            bi.UriSource = new Uri(path);
-            bi.DecodePixelWidth = 1200;
-            bi.EndInit();
-            bi.Freeze();
-            _source = bi;
+            _source = SharedImageLoader.LoadBitmap(path, decodePixelWidth: 1200);
         }
         catch
         {

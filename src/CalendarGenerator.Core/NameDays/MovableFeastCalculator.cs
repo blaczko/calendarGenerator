@@ -25,21 +25,6 @@ public static class MovableFeastCalculator
         return new DateOnly(year, month, day);
     }
 
-    public static IReadOnlyDictionary<DateOnly, string> GetMovableFeasts(int year, string language)
-    {
-        var easter = EasterSunday(year);
-        var feasts = new Dictionary<DateOnly, string>
-        {
-            [easter.AddDays(-46)] = language == "hu" ? "Hamvazószerda" : "Ash Wednesday",
-            [easter.AddDays(-7)] = language == "hu" ? "Virágvasárnap" : "Palm Sunday",
-            [easter.AddDays(-2)] = language == "hu" ? "Nagypéntek" : "Good Friday",
-            [easter] = language == "hu" ? "Húsvétvasárnap" : "Easter Sunday",
-            [easter.AddDays(1)] = language == "hu" ? "Húsvéthétfő" : "Easter Monday",
-            [easter.AddDays(39)] = language == "hu" ? "Mennybemenetel" : "Ascension",
-            [easter.AddDays(49)] = language == "hu" ? "Pünkösdvasárnap" : "Pentecost",
-            [easter.AddDays(50)] = language == "hu" ? "Pünkösdhétfő" : "Whit Monday",
-            [easter.AddDays(60)] = language == "hu" ? "Úrnapja" : "Corpus Christi"
-        };
-        return feasts;
-    }
+    public static IReadOnlyDictionary<DateOnly, string> GetMovableFeasts(int year, string language) =>
+        CatholicHolidayProvider.GetMovableHolidays(year, language);
 }

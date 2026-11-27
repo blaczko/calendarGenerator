@@ -43,9 +43,32 @@ public sealed class LocalOrderRepository
         }
 
         return list
-            .OrderByDescending(o => o.CreatedAt)
+            .OrderByDescending(LastModifiedKey)
             .ThenByDescending(o => o.OrderId)
             .ToList();
+    }
+
+    /// <summary>Prefer UpdatedAt (includes local note edits); fall back to CreatedAt.</summary>
+    internal static DateTimeOffset LastModifiedKey(OrderRecord order)
+    {
+        if (TryParseTimestamp(order.UpdatedAt, out var updated))
+            return updated;
+        if (TryParseTimestamp(order.CreatedAt, out var created))
+            return created;
+        return DateTimeOffset.MinValue;
+    }
+
+    private static bool TryParseTimestamp(string? raw, out DateTimeOffset value)
+    {
+        value = default;
+        if (string.IsNullOrWhiteSpace(raw))
+            return false;
+        return DateTimeOffset.TryParse(
+                   raw,
+                   System.Globalization.CultureInfo.InvariantCulture,
+                   System.Globalization.DateTimeStyles.RoundtripKind,
+                   out value)
+               || DateTimeOffset.TryParse(raw, out value);
     }
 
     public void Save(OrderRecord order)

@@ -12,7 +12,8 @@
         WindowStartupLocation="CenterScreen"
         AllowDrop="True"
         Drop="Window_Drop"
-        DragOver="Window_DragOver">
+        DragOver="Window_DragOver"
+        Closing="Window_Closing">
 
     <Window.DataContext>
         <vm:MainViewModel />
@@ -150,17 +151,56 @@
 
                             <Border BorderBrush="#E0D5C6" BorderThickness="1" CornerRadius="6" Padding="8">
                                 <DockPanel>
-                                    <TextBox DockPanel.Dock="Top"
-                                             Margin="0,0,0,8"
-                                             Text="{Binding OrderSearch, UpdateSourceTrigger=PropertyChanged}"
-                                             Tag="Keresés…" />
+                                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                        <TextBox Margin="0,0,0,6"
+                                                 Text="{Binding OrderSearch, UpdateSourceTrigger=PropertyChanged}"
+                                                 Tag="Keresés…" />
+                                        <CheckBox Content="Rejtett megrendelések (DEAD) megjelenítése"
+                                                  IsChecked="{Binding ShowHiddenOrders}"
+                                                  FontSize="12"
+                                                  Foreground="#6B6258" />
+                                    </StackPanel>
                                     <ListBox ItemsSource="{Binding FilteredOrders}"
                                              SelectedItem="{Binding SelectedOrder}"
                                              BorderThickness="0"
-                                             Background="Transparent">
+                                             Background="Transparent"
+                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                        <ListBox.ItemContainerStyle>
+                                            <Style TargetType="ListBoxItem">
+                                                <Setter Property="Padding" Value="8,6" />
+                                                <Setter Property="Margin" Value="0,0,0,4" />
+                                                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                                <Setter Property="Background"
+                                                        Value="{Binding Status, Converter={StaticResource OrderStatusBg}}" />
+                                                <Setter Property="Template">
+                                                    <Setter.Value>
+                                                        <ControlTemplate TargetType="ListBoxItem">
+                                                            <Border x:Name="Bd"
+                                                                    Background="{TemplateBinding Background}"
+                                                                    BorderBrush="#E0D5C6"
+                                                                    BorderThickness="1"
+                                                                    CornerRadius="4"
+                                                                    Padding="{TemplateBinding Padding}"
+                                                                    SnapsToDevicePixels="True">
+                                                                <ContentPresenter />
+                                                            </Border>
+                                                            <ControlTemplate.Triggers>
+                                                                <Trigger Property="IsSelected" Value="True">
+                                                                    <Setter TargetName="Bd" Property="BorderBrush" Value="#8A6A4A" />
+                                                                    <Setter TargetName="Bd" Property="BorderThickness" Value="2" />
+                                                                </Trigger>
+                                                                <Trigger Property="IsMouseOver" Value="True">
+                                                                    <Setter TargetName="Bd" Property="Opacity" Value="0.92" />
+                                                                </Trigger>
+                                                            </ControlTemplate.Triggers>
+                                                        </ControlTemplate>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Style>
+                                        </ListBox.ItemContainerStyle>
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
-                                                <StackPanel Margin="0,4">
+                                                <StackPanel>
                                                     <DockPanel>
                                                         <TextBlock Text="IRODA"
                                                                    DockPanel.Dock="Right"
@@ -172,10 +212,15 @@
                                                         <TextBlock Text="{Binding OrderId}" FontWeight="SemiBold" />
                                                     </DockPanel>
                                                     <TextBlock Text="{Binding FullName}" FontSize="12" Foreground="#6B6258" />
-                                                    <TextBlock FontSize="11" Foreground="#8A8074">
+                                                    <TextBlock FontSize="11" Foreground="#5A5248">
                                                         <Run Text="{Binding Status, Mode=OneWay}" />
                                                         <Run Text=" · " />
                                                         <Run Text="{Binding CalendarYear, Mode=OneWay}" />
+                                                        <Run Text=" · " />
+                                                        <Run Text="{Binding PhotoCount, Mode=OneWay}" />
+                                                        <Run Text=" kép · " />
+                                                        <Run Text="{Binding Quantity, Mode=OneWay}" />
+                                                        <Run Text=" db" />
                                                     </TextBlock>
                                                     <TextBlock FontSize="10" Foreground="#2F6B3A" Margin="0,2,0,0">
                                                         <Run Text="WA üdv: " />
@@ -253,6 +298,9 @@
                                         <ComboBoxItem Content="Fényes" Tag="fenyes" />
                                         <ComboBoxItem Content="Matt" Tag="matt" />
                                     </ComboBox>
+                                    <TextBlock Text="Darabszám (hasonló naptár)" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding SelectedOrder.Quantity, UpdateSourceTrigger=PropertyChanged}"
+                                             Width="120" HorizontalAlignment="Left" Margin="0,0,0,10" />
                                     <TextBlock Text="Orientáció" FontWeight="SemiBold" Margin="0,0,0,4" />
                                     <ComboBox SelectedValue="{Binding SelectedOrder.CalendarFormatPref}"
                                               SelectedValuePath="Tag"
@@ -280,10 +328,18 @@
                                                Foreground="#1E3A5F"
                                                Margin="0,0,0,10"
                                                Visibility="{Binding SelectedOrder.DirectFromOffice, Converter={StaticResource BoolToVis}}" />
-                                    <TextBlock Text="Megjegyzés" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                    <TextBlock Text="Megjegyzés (ügyfél)" FontWeight="SemiBold" Margin="0,0,0,4" />
                                     <TextBox Text="{Binding SelectedOrder.Comments, UpdateSourceTrigger=PropertyChanged}"
                                              AcceptsReturn="True" Height="70" TextWrapping="Wrap"
                                              VerticalScrollBarVisibility="Auto" Margin="0,0,0,12" />
+                                    <TextBlock Text="Saját jegyzet (csak helyi)" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                    <TextBlock Text="Nem kerül fel a webre / Drive-ra — csak ezen a gépen marad."
+                                               FontSize="11" Foreground="#6B6258" Margin="0,0,0,4" TextWrapping="Wrap" />
+                                    <TextBox Text="{Binding SelectedOrder.LocalNotes, UpdateSourceTrigger=PropertyChanged}"
+                                             AcceptsReturn="True" Height="90" TextWrapping="Wrap"
+                                             VerticalScrollBarVisibility="Auto"
+                                             Background="#FFF8E8"
+                                             Margin="0,0,0,12" />
 
                                     <StackPanel Orientation="Horizontal">
                                         <Button Content="Mentés" Style="{StaticResource SecondaryButton}"
@@ -571,7 +627,7 @@
                                 </ListBox>
 
                                 <TextBlock Text="Naptár finomhangolás" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4" />
-                                <UniformGrid Columns="2" Margin="0,0,0,14">
+                                <UniformGrid Columns="2" Margin="0,0,0,10">
                                     <CheckBox Content="Hétvége kiemelés" Margin="0,0,8,6"
                                               IsChecked="{Binding ThemeEditor.ShowWeekendHighlight}" />
                                     <CheckBox Content="Névnapok" Margin="0,0,0,6"
@@ -585,6 +641,23 @@
                                     <CheckBox Content="Balra zárt cím" 
                                               IsChecked="{Binding ThemeEditor.LeftTitle}" />
                                 </UniformGrid>
+
+                                <TextBlock Text="{Binding ThemeEditor.CalendarSizeLabel}" FontSize="11" Margin="0,0,0,4" />
+                                <TextBlock Text="Kisebb naptár → nagyobb fényképtér" FontSize="10"
+                                           Foreground="{StaticResource TextMuted}" Margin="0,0,0,2" />
+                                <Slider Minimum="22" Maximum="58" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        Value="{Binding ThemeEditor.CalendarSizePercent}" Margin="0,0,0,10" />
+
+                                <TextBlock Text="Naptár elhelyezés" FontSize="11" FontWeight="SemiBold" Margin="0,0,0,4" />
+                                <ComboBox ItemsSource="{Binding CalendarAlignments}"
+                                          SelectedValue="{Binding ThemeEditor.CalendarAlignment}"
+                                          SelectedValuePath="Value"
+                                          DisplayMemberPath="Name"
+                                          Margin="0,0,0,8" />
+                                <TextBlock Text="{Binding ThemeEditor.CalendarWidthLabel}"
+                                           FontSize="11" Margin="0,0,0,2" />
+                                <Slider Minimum="40" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                        Value="{Binding ThemeEditor.CalendarWidthPercent}" Margin="0,0,0,14" />
 
                                 <TextBlock Text="3. Betűtípus és méret" FontWeight="SemiBold" Margin="0,0,0,6" />
                                 <ComboBox ItemsSource="{Binding FontChoices}"

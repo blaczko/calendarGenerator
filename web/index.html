@@ -34,12 +34,56 @@
         background: linear-gradient(160deg, #f7f1e8, #efe4d6 40%, #f8f3eb);
         color: var(--ink);
       }
-      main { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; }
+      main { max-width: 760px; margin: 0 auto; padding: 12px 16px 48px; }
+      .site-contact {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 10px 16px 0;
+      }
+      .site-contact-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 14px;
+        border-radius: 999px;
+        background: #fffaf4;
+        border: 1px solid var(--line);
+        color: var(--ink);
+        text-decoration: none;
+        font: inherit;
+        font-size: 0.95rem;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+        box-shadow: 0 6px 18px rgba(80, 50, 20, 0.06);
+        transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+      }
+      .site-contact-link:hover {
+        background: #fff;
+        border-color: #25d366;
+        transform: translateY(-1px);
+      }
+      .site-contact-link:focus-visible {
+        outline: 2px solid #25d366;
+        outline-offset: 2px;
+      }
+      .site-contact-icon {
+        display: inline-flex;
+        width: 22px;
+        height: 22px;
+        flex: 0 0 auto;
+        color: #25d366;
+      }
+      .site-contact-icon svg { width: 100%; height: 100%; display: block; }
+      .site-contact-label { color: var(--muted); font-weight: 600; font-size: 0.82rem; }
+      .site-contact-phone { white-space: nowrap; }
+      body.page-lookup .site-contact { max-width: 520px; }
+      body.page-review .site-contact { max-width: 860px; }
       .hero {
         background: linear-gradient(120deg, #3d2a1f, #8a3c1c 45%, #c47a3a);
         color: #fff8f1;
         border-radius: 24px 24px 0 0;
         padding: 28px 24px;
+        margin-top: 10px;
       }
       .hero h1 { margin: 0; font-size: clamp(1.5rem, 4vw, 2rem); line-height: 1.2; }
       .hero p { margin: 10px 0 0; opacity: 0.9; }
@@ -311,36 +355,6 @@
         color: var(--muted);
         line-height: 1.35;
       }
-      .size-promo-large {
-        margin: 0 0 16px;
-        border: 1px solid var(--line);
-        border-radius: 16px;
-        overflow: hidden;
-        background: #fff;
-      }
-      .size-promo-large-media {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 14px;
-        background: linear-gradient(180deg, #f6f0e8, #efe4d6);
-      }
-      .size-promo-large img {
-        display: block;
-        width: 100%;
-        max-width: 560px;
-        height: auto;
-        max-height: 420px;
-        object-fit: contain;
-      }
-      .size-promo-caption {
-        margin: 0;
-        padding: 10px 14px;
-        font-size: 0.88rem;
-        color: var(--muted);
-        background: #f7f1ea;
-        border-top: 1px solid var(--line);
-      }
       .field-error {
         border-color: #c62828 !important;
         box-shadow: 0 0 0 2px rgba(198, 40, 40, 0.15);
@@ -401,11 +415,19 @@
       .preview-wrap {
         border: 1px solid var(--line);
         border-radius: 16px;
-        overflow: hidden;
-        background: #fff;
-        height: 70vh;
+        overflow-x: hidden;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
+        background: #1a1510;
+        height: min(78vh, 920px);
+        max-height: 78vh;
       }
-      .preview-wrap img { width: 100%; height: auto; display: block; }
+      .preview-wrap img {
+        width: 100%;
+        height: auto;
+        display: block;
+        vertical-align: top;
+      }
       .preview-wrap iframe {
         width: 100%;
         height: 100%;
@@ -538,6 +560,15 @@
         max-width: 100%;
         padding: 12px 12px calc(96px + env(safe-area-inset-bottom, 0px));
       }
+      html.is-mobile .site-contact,
+      body.is-mobile .site-contact {
+        padding: 8px 12px 0;
+      }
+      html.is-mobile .site-contact-link,
+      body.is-mobile .site-contact-link {
+        min-height: 44px;
+        font-size: 0.92rem;
+      }
       html.is-mobile .hero,
       body.is-mobile .hero {
         border-radius: 18px 18px 0 0;
@@ -632,6 +663,22 @@
     </script>
   </head>
   <body>
+    <div class="site-contact">
+      <a class="site-contact-link"
+         href="https://wa.me/40740377203"
+         target="_blank"
+         rel="noopener noreferrer"
+         title="WhatsApp: +40 740 377 203"
+         aria-label="WhatsApp: +40 740 377 203">
+        <span class="site-contact-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor" xmlns="http://www.w3.org/2000/svg">
+            <path d="M12.04 2C6.58 2 2.15 6.4 2.15 11.83c0 1.96.52 3.8 1.44 5.4L2 22l4.95-1.55a10 10 0 0 0 5.09 1.38h.01c5.46 0 9.89-4.4 9.89-9.83C21.94 6.4 17.5 2 12.04 2zm5.5 13.97c-.23.64-1.34 1.18-1.87 1.25-.48.07-1.1.1-1.77-.11-.41-.13-.94-.3-1.62-.59-2.85-1.23-4.7-4.1-4.84-4.29-.14-.19-1.15-1.53-1.15-2.92 0-1.39.73-2.07.99-2.35.26-.28.57-.35.76-.35h.55c.17 0 .4-.06.62.47.23.55.78 1.9.85 2.04.07.14.12.3.02.49-.1.19-.14.3-.28.47-.14.16-.3.36-.45.49-.14.12-.3.26-.13.51.17.25.76 1.25 1.63 2.03 1.12 1 2.07 1.31 2.36 1.46.29.14.46.12.63-.07.17-.19.73-.85.93-1.14.2-.3.4-.24.67-.14.27.1 1.71.81 2 .95.29.15.48.22.55.34.07.13.07.74-.16 1.38z"/>
+          </svg>
+        </span>
+        <span class="site-contact-label">WhatsApp</span>
+        <span class="site-contact-phone">+40 740 377 203</span>
+      </a>
+    </div>
     <main>
       <div class="hero">
         <h1>Személyre szabott családi naptár rendelése</h1>
@@ -743,16 +790,15 @@
         if (v === 'A5') return 'A5 asztali';
         return 'A4';
       }
-      function promoCaptionForPaper(paperSize) {
-        var v = String(paperSize || 'A4').toUpperCase();
-        if (v === 'A3') return 'A3 fali naptár — nagyobb oldal, több hely a fényképeknek.';
-        if (v === 'A5') return 'A5 asztali naptár — álló asztali formátum, havonta max. 2 fénykép.';
-        return 'A4 fali naptár — a klasszikus méret.';
+      function normalizeQuantity(value) {
+        var n = Math.floor(Number(value));
+        if (!isFinite(n) || n < 1) return 1;
+        if (n > 99) return 99;
+        return n;
       }
       function paperSizeCardsHtml(selected, opts) {
         opts = opts || {};
         var editable = opts.editable !== false;
-        var showLarge = opts.showLarge !== false;
         var sizes = [
           { value: 'A4', title: 'A4', note: 'Fali naptár' },
           { value: 'A3', title: 'A3', note: 'Nagyobb fali' },
@@ -775,16 +821,6 @@
             '</span></button>';
         }
         html += '</div>';
-        if (showLarge) {
-          html +=
-            '<div class="size-promo-large" id="sizePromoLarge">' +
-            '<div class="size-promo-large-media">' +
-            '<img id="sizePromoImg" src="' + promoSrcForPaper(selected) + '" alt="' +
-            escapeAttrShared(paperSizeLabelShared(selected)) + ' előnézet" />' +
-            '</div>' +
-            '<p class="size-promo-caption" id="sizePromoCaption">' +
-            escapeHtmlShared(promoCaptionForPaper(selected)) + '</p></div>';
-        }
         html += '<input type="hidden" id="paperSize" value="' + escapeAttrShared(selected || 'A4') + '" />';
         return html;
       }
@@ -802,13 +838,6 @@
                 cards[ci].classList.toggle('is-selected', on);
                 cards[ci].setAttribute('aria-checked', on ? 'true' : 'false');
               }
-              var promoImg = document.getElementById('sizePromoImg');
-              var promoCap = document.getElementById('sizePromoCaption');
-              if (promoImg) {
-                promoImg.src = promoSrcForPaper(size);
-                promoImg.alt = paperSizeLabelShared(size) + ' előnézet';
-              }
-              if (promoCap) promoCap.textContent = promoCaptionForPaper(size);
               if (onSelect) onSelect(size);
             };
           })(cards[i]);
@@ -952,7 +981,7 @@
           function applyOrder(payload) {
             hideProgress();
             state.order = payload.order;
-            state.editable = !!payload.editable;
+            syncEditableFromOrder(payload.order, payload.editable);
             if (payload.editToken) state.editToken = payload.editToken;
             if (payload.order && payload.order.orderId) state.orderId = payload.order.orderId;
             state.maxPhotos = maxPhotosForPaper(payload.order && payload.order.paperSize);
@@ -1109,7 +1138,7 @@
               });
               if (res && res.order) {
                 state.order = res.order;
-                state.editable = res.order.status === 'NEW' || res.order.status === 'LEAD';
+                syncEditableFromOrder(res.order, res.editable);
               }
               showOk('Mentve.');
               renderReview();
@@ -1120,6 +1149,18 @@
               showError(err && err.message ? err.message : String(err));
               renderReview();
             });
+          }
+          function syncEditableFromOrder(order, editableFlag) {
+            var status = String((order && order.status) || '').toUpperCase();
+            if (typeof editableFlag === 'boolean') {
+              state.editable = editableFlag;
+            } else {
+              state.editable = status === 'NEW' || status === 'LEAD';
+            }
+            // Lock only while status is CLIENT_REVIEW (moving back to NEW unlocks again).
+            if (status === 'CLIENT_REVIEW') {
+              state.editable = false;
+            }
           }
           function collectEvents() {
             var rows = document.querySelectorAll('[data-event-row]');
@@ -1152,6 +1193,7 @@
               comments: $('comments').value.trim(),
               paperSize: $('paperSize') ? $('paperSize').value : 'A4',
               printFinish: $('printFinish') ? $('printFinish').value : 'fenyes',
+              quantity: normalizeQuantity($('quantity') ? $('quantity').value : 1),
               calendarFormatPref: $('format').value,
               events: collectEvents()
             }], 'Adatok mentése…');
@@ -1278,7 +1320,7 @@
                   clearPending(pendingIds);
                   if (res && res.order) {
                     state.order = res.order;
-                    state.editable = res.order.status === 'NEW' || res.order.status === 'LEAD';
+                    syncEditableFromOrder(res.order, res.editable);
                   }
                   showProgress({
                     title: 'Feltöltés: ' + monthLabel,
@@ -1306,6 +1348,29 @@
           function renderReview() {
             var o = state.order;
             if (!o) return;
+            var statusUpper = String(o.status || '').toUpperCase();
+            if (statusUpper === 'DEAD') {
+              state.editable = false;
+              $('heroSub').innerHTML =
+                escapeHtml(o.orderId || '') +
+                ' <span class="badge ro">DEAD</span>';
+              $('view').innerHTML =
+                '<div class="empty" style="padding:36px 20px">' +
+                '<h2 style="margin:0 0 10px;color:var(--ink)">A rendelése már nem elérhető</h2>' +
+                '<p style="margin:0;line-height:1.45">Ez a megrendelés lezárásra került, ezért az adatok és az előnézet többé nem hozzáférhetők.</p>' +
+                '<p style="margin:18px 0 0"><a href="?page=lookup">Másik rendelés keresése</a> · ' +
+                '<a href="?page=customer">Új megrendelés</a></p>' +
+                '</div>';
+              if (WEB_APP_URL) {
+                if ($('lookupLink')) $('lookupLink').href = WEB_APP_URL + '?page=lookup';
+                if ($('newOrderLink')) $('newOrderLink').href = WEB_APP_URL + '?page=customer';
+              }
+              return;
+            }
+            // Design lock follows status only — NEW/LEAD re-opens uploads even if preview still exists.
+            var designReady = statusUpper === 'CLIENT_REVIEW';
+            if (designReady) state.editable = false;
+            else if (statusUpper === 'NEW' || statusUpper === 'LEAD') state.editable = true;
             var editable = state.editable && !state.busy;
             $('heroSub').innerHTML =
               escapeHtml(o.orderId) +
@@ -1318,17 +1383,22 @@
             var html = '<h2>Megrendelő adatok</h2>';
             html += state.editable
               ? '<p class="hint">Amíg a státusz NEW, módosíthatja az adatokat és a fényképeket.</p>'
-              : '<p class="hint">A megrendelés státusza nem NEW — a tartalom nem módosítható.</p>';
+              : (designReady
+                ? '<p class="hint">A látványterv elkészült — a feltöltés és az események szerkesztése lezárult. Görgessen az előnézetben.</p>'
+                : '<p class="hint">A megrendelés már nem szerkeszthető.</p>');
             html +=
               '<label>Teljes név</label><input id="fullName" value="' + escapeAttr(o.fullName || '') + '"' + (editable ? '' : ' disabled') + ' />' +
               '<label>Telefon</label><input id="phone" value="' + escapeAttr(o.phone || '') + '"' + (editable ? '' : ' disabled') + ' />' +
               '<label>E-mail</label><input id="email" value="' + escapeAttr(o.email || '') + '"' + (editable ? '' : ' disabled') + ' />' +
               '<label>Papírméret</label>' +
-              paperSizeCardsHtml(o.paperSize || 'A4', { editable: editable, showLarge: true }) +
+              paperSizeCardsHtml(o.paperSize || 'A4', { editable: editable }) +
               '<label>Felület</label><select id="printFinish"' + (editable ? '' : ' disabled') + '>' +
               '<option value="fenyes"' + ((o.printFinish || 'fenyes') !== 'matt' ? ' selected' : '') + '>Fényes</option>' +
               '<option value="matt"' + (o.printFinish === 'matt' ? ' selected' : '') + '>Matt</option>' +
               '</select>' +
+              '<label>Darabszám</label><input id="quantity" type="number" min="1" max="99" step="1" inputmode="numeric" value="' +
+              escapeAttr(String(normalizeQuantity(o.quantity))) + '"' + (editable ? '' : ' disabled') + ' />' +
+              '<div class="hint">Hány hasonló (azonos) naptárat szeretne? Alapértelmezett: 1</div>' +
               '<label>Orientáció</label><select id="format"' + (editable ? '' : ' disabled') + '>' +
               '<option value="portrait"' + (o.calendarFormatPref === 'portrait' ? ' selected' : '') + '>Álló (portrait)</option>' +
               '<option value="landscape"' + (o.calendarFormatPref === 'landscape' ? ' selected' : '') + '>Fekvő (landscape)</option>' +
@@ -1337,61 +1407,66 @@
               escapeHtml(o.comments || '') + '</textarea>';
             html += '<div class="meta">' +
               '<div><strong>Év</strong>' + escapeHtml(o.calendarYear) + '</div>' +
+              '<div><strong>Darabszám</strong>' + escapeHtml(String(normalizeQuantity(o.quantity))) + '</div>' +
               '<div><strong>Frissítve</strong>' + escapeHtml(o.updatedAt || o.createdAt || '') + '</div></div>';
 
-            html += '<h2>Események</h2>';
-            var events = o.events || [];
-            if (!events.length && !editable) {
-              html += '<p class="hint">Nincs megadott esemény.</p>';
-            } else {
+            // After design export: hide events editor and customer photo uploads entirely.
+            if (editable) {
+              html += '<h2>Események</h2>';
+              var events = o.events || [];
               html += '<div id="eventList">';
-              for (var ei = 0; ei < Math.max(events.length, editable ? 1 : 0); ei++) {
+              for (var ei = 0; ei < Math.max(events.length, 1); ei++) {
                 var ev = events[ei] || { eventDate: '', description: '' };
                 html +=
                   '<div data-event-row class="event-row">' +
-                  '<input data-event-date type="date" value="' + escapeAttr(ev.eventDate || '') + '"' + (editable ? '' : ' disabled') + ' />' +
-                  '<input data-event-desc placeholder="Leírás" value="' + escapeAttr(ev.description || '') + '"' + (editable ? '' : ' disabled') + ' />' +
+                  '<input data-event-date type="date" value="' + escapeAttr(ev.eventDate || '') + '" />' +
+                  '<input data-event-desc placeholder="Leírás" value="' + escapeAttr(ev.description || '') + '" />' +
                   '</div>';
               }
               html += '</div>';
-              if (editable) html += '<button type="button" class="btn btn-secondary" id="addEventBtn">+ Esemény</button>';
-            }
-            if (editable) {
+              html += '<button type="button" class="btn btn-secondary" id="addEventBtn">+ Esemény</button>';
               html += '<div class="actions"><button type="button" class="btn btn-primary" id="saveBtn">Adatok mentése</button></div>';
-            }
 
-            state.maxPhotos = maxPhotosForPaper(o.paperSize);
-            html += '<h2>Feltöltött fényképek</h2><p class="hint" id="photoLimitHint">Havonként legfeljebb ' + state.maxPhotos + ' kép' +
-              (String(o.paperSize || '').toUpperCase() === 'A5' ? ' (A5 asztali).' : '.') + '</p>';
-            for (var m = 1; m <= 12; m++) {
-              var list = photosForMonth(m);
-              var pending = pendingForMonth(m);
-              var shown = list.length + pending.length;
-              html +=
-                '<div class="month" data-month-block="' + m + '">' +
-                '<div class="month-head"><strong>' + MONTHS[m - 1] + '</strong>' +
-                '<span data-month-count>' + shown + ' / ' + state.maxPhotos + '</span></div>' +
-                '<div class="thumbs">';
-              for (var pi = 0; pi < list.length; pi++) {
-                html += photoThumbHtml(list[pi], editable);
-              }
-              for (var qi = 0; qi < pending.length; qi++) {
-                html += pendingThumbHtml(pending[qi]);
-              }
-              html += '</div>';
-              if (state.editable) {
+              state.maxPhotos = maxPhotosForPaper(o.paperSize);
+              html += '<h2>Feltöltött fényképek</h2><p class="hint" id="photoLimitHint">Havonként legfeljebb ' + state.maxPhotos + ' kép' +
+                (String(o.paperSize || '').toUpperCase() === 'A5' ? ' (A5 asztali).' : '.') + '</p>';
+              for (var m = 1; m <= 12; m++) {
+                var list = photosForMonth(m);
+                var pending = pendingForMonth(m);
+                var shown = list.length + pending.length;
+                html +=
+                  '<div class="month" data-month-block="' + m + '">' +
+                  '<div class="month-head"><strong>' + MONTHS[m - 1] + '</strong>' +
+                  '<span data-month-count>' + shown + ' / ' + state.maxPhotos + '</span></div>' +
+                  '<div class="thumbs">';
+                for (var pi = 0; pi < list.length; pi++) {
+                  html += photoThumbHtml(list[pi], true);
+                }
+                for (var qi = 0; qi < pending.length; qi++) {
+                  html += pendingThumbHtml(pending[qi]);
+                }
+                html += '</div>';
                 html +=
                   '<div class="actions" data-add-photos style="margin-top:10px' +
-                  (editable && shown < state.maxPhotos ? '' : ';display:none') + '">' +
+                  (shown < state.maxPhotos ? '' : ';display:none') + '">' +
                   '<label class="btn btn-secondary" style="display:inline-block">Fénykép hozzáadása' +
                   '<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-month="' + m + '" />' +
                   '</label></div>';
+                html += '</div>';
               }
-              html += '</div>';
+            } else if ((o.events || []).length) {
+              html += '<h2>Események</h2><ul class="hint" style="padding-left:18px">';
+              for (var ej = 0; ej < o.events.length; ej++) {
+                html += '<li>' + escapeHtml(o.events[ej].eventDate || '') +
+                  ' — ' + escapeHtml(o.events[ej].description || '') + '</li>';
+              }
+              html += '</ul>';
             }
 
             html += '<h2>Termék előnézet</h2>' +
-              '<p class="hint">Az összes oldalt tartalmazó előnézet a desktop export után jelenik meg.</p>';
+              (designReady
+                ? '<p class="hint">Görgessen az előnézetben az összes hónap megtekintéséhez.</p>'
+                : '<p class="hint">Az összes oldalt tartalmazó előnézet a desktop export után jelenik meg.</p>');
             if (o.hasPreview || o.previewUrl) {
               // Serve via Cloudflare proxy — never iframe Apps Script / Drive (breaks on desktop Chrome).
               var previewQs = 'orderId=' + encodeURIComponent(state.orderId || o.orderId || '');
@@ -1465,14 +1540,21 @@
       function printFinishLabel(finish) {
         return String(finish || '').toLowerCase() === 'matt' ? 'Matt' : 'Fényes';
       }
-      function priceTextForPaper(paperSize) {
-        return String(paperSize || '').toUpperCase() === 'A4'
-          ? (CALENDAR_PRICE_RON + ' RON')
-          : 'Ár egyeztetés alatt';
+      function priceTextForPaper(paperSize, quantity) {
+        var qty = normalizeQuantity(quantity);
+        if (String(paperSize || '').toUpperCase() === 'A4') {
+          var total = CALENDAR_PRICE_RON * qty;
+          return qty > 1
+            ? (total + ' RON (' + CALENDAR_PRICE_RON + ' × ' + qty + ')')
+            : (CALENDAR_PRICE_RON + ' RON');
+        }
+        return 'Ár egyeztetés alatt';
       }
-      function priceNoteForPaper(paperSize, finish) {
+      function priceNoteForPaper(paperSize, finish, quantity) {
+        var qty = normalizeQuantity(quantity);
         return '12 oldalas nyomtatott naptár · ' + paperSizeLabel(paperSize) +
-          ' · ' + printFinishLabel(finish) + ' · álló vagy fekvő';
+          ' · ' + printFinishLabel(finish) +
+          ' · ' + qty + ' db · álló vagy fekvő';
       }
       function syncMaxPhotosFromDraft() {
         state.maxPhotos = maxPhotosForPaper(state.draft.paperSize);
@@ -1494,6 +1576,7 @@
           calendarFormatPref: 'portrait',
           paperSize: 'A4',
           printFinish: 'fenyes',
+          quantity: 1,
           comments: '',
           privacyConsent: false,
           events: [],
@@ -1655,6 +1738,7 @@
             calendarFormatPref: state.draft.calendarFormatPref,
             paperSize: state.draft.paperSize || 'A4',
             printFinish: state.draft.printFinish || 'fenyes',
+            quantity: normalizeQuantity(state.draft.quantity),
             comments: state.draft.comments,
             privacyConsent: false,
             status: 'LEAD',
@@ -1702,7 +1786,8 @@
         }
         if (state.step === 1) {
           return !!(state.draft.calendarYear && state.draft.calendarFormatPref &&
-            state.draft.paperSize && state.draft.printFinish);
+            state.draft.paperSize && state.draft.printFinish &&
+            normalizeQuantity(state.draft.quantity) >= 1);
         }
         if (state.step === 4) return !!state.draft.privacyConsent;
         return true;
@@ -1743,7 +1828,8 @@
               calendarYear: state.draft.calendarYear,
               calendarFormatPref: state.draft.calendarFormatPref,
               paperSize: state.draft.paperSize || 'A4',
-              printFinish: state.draft.printFinish || 'fenyes'
+              printFinish: state.draft.printFinish || 'fenyes',
+              quantity: normalizeQuantity(state.draft.quantity)
             });
           }
           state.step = 2;
@@ -1793,6 +1879,7 @@
             calendarFormatPref: state.draft.calendarFormatPref,
             paperSize: state.draft.paperSize || 'A4',
             printFinish: state.draft.printFinish || 'fenyes',
+            quantity: normalizeQuantity(state.draft.quantity),
             comments: state.draft.comments,
             events: events,
             privacyConsent: true
@@ -2327,19 +2414,22 @@
             }).join('') + '</select>' +
             '<label>Nyelv</label><select id="lang"><option value="hu">Magyar</option></select>' +
             '<label>Papírméret *</label>' +
-            paperSizeCardsHtml(d.paperSize || 'A4', { editable: true, showLarge: true }) +
+            paperSizeCardsHtml(d.paperSize || 'A4', { editable: true }) +
             '<label>Felület *</label><select id="printFinish">' +
             '<option value="fenyes"' + ((d.printFinish || 'fenyes') !== 'matt' ? ' selected' : '') + '>Fényes</option>' +
             '<option value="matt"' + (d.printFinish === 'matt' ? ' selected' : '') + '>Matt</option>' +
             '</select>' +
+            '<label>Darabszám *</label><input id="quantity" type="number" min="1" max="99" step="1" inputmode="numeric" value="' +
+            escapeAttr(String(normalizeQuantity(d.quantity))) + '" />' +
+            '<div class="hint">Hány hasonló (azonos) naptárat szeretne? Alapértelmezett: 1</div>' +
             '<label>Orientáció *</label><select id="format">' +
             '<option value="portrait"' + (d.calendarFormatPref === 'portrait' ? ' selected' : '') + '>Álló (portrait)</option>' +
             '<option value="landscape"' + (d.calendarFormatPref === 'landscape' ? ' selected' : '') + '>Fekvő (landscape)</option>' +
             '</select>' +
             '<div class="price-box" aria-live="polite">' +
             '<p class="price-label">Ár a jelenlegi beállításokkal</p>' +
-            '<p class="price-value" id="priceValue">' + priceTextForPaper(d.paperSize) + '</p>' +
-            '<p class="price-note" id="priceNote">' + priceNoteForPaper(d.paperSize, d.printFinish) + '</p>' +
+            '<p class="price-value" id="priceValue">' + priceTextForPaper(d.paperSize, d.quantity) + '</p>' +
+            '<p class="price-note" id="priceNote">' + priceNoteForPaper(d.paperSize, d.printFinish, d.quantity) + '</p>' +
             '</div>';
         } else if (state.step === 2) {
           syncMaxPhotosFromDraft();
@@ -2385,13 +2475,14 @@
             '<div><strong>Év:</strong> ' + escapeHtml(String(d.calendarYear)) + '</div>' +
             '<div><strong>Papírméret:</strong> ' + escapeHtml(paperSizeLabel(d.paperSize)) + '</div>' +
             '<div><strong>Felület:</strong> ' + escapeHtml(printFinishLabel(d.printFinish)) + '</div>' +
+            '<div><strong>Darabszám:</strong> ' + escapeHtml(String(normalizeQuantity(d.quantity))) + '</div>' +
             '<div><strong>Orientáció:</strong> ' + (d.calendarFormatPref === 'landscape' ? 'Fekvő (landscape)' : 'Álló (portrait)') + '</div>' +
             '<div><strong>Fényképek:</strong> ' + (d.photos || []).length + '</div>' +
             '<div class="thumbs" style="margin-top:10px">' +
             (d.photos || []).map(function (ph) { return thumbHtml(ph); }).join('') +
             '</div>' +
             '<div><strong>Események:</strong> ' + (d.events || []).length + '</div>' +
-            '<div><strong>Ár:</strong> ' + escapeHtml(priceTextForPaper(d.paperSize)) + '</div>' +
+            '<div><strong>Ár:</strong> ' + escapeHtml(priceTextForPaper(d.paperSize, d.quantity)) + '</div>' +
             (state.directFromOffice ? '<div><strong>Forrás:</strong> Irodai megrendelés</div>' : '') +
             '</div>' +
             '<label class="consent" for="consent">' +
@@ -2446,8 +2537,8 @@
           syncMaxPhotosFromDraft();
           var valueEl = $('priceValue');
           var noteEl = $('priceNote');
-          if (valueEl) valueEl.textContent = priceTextForPaper(d.paperSize);
-          if (noteEl) noteEl.textContent = priceNoteForPaper(d.paperSize, d.printFinish);
+          if (valueEl) valueEl.textContent = priceTextForPaper(d.paperSize, d.quantity);
+          if (noteEl) noteEl.textContent = priceNoteForPaper(d.paperSize, d.printFinish, d.quantity);
         }
         bindPaperSizeCards(function (size) {
           d.paperSize = size;
@@ -2458,6 +2549,15 @@
         if (finishEl) {
           finishEl.onchange = function () {
             d.printFinish = finishEl.value;
+            refreshPriceUi();
+            renderNav();
+          };
+        }
+        var qtyEl = $('quantity');
+        if (qtyEl) {
+          qtyEl.oninput = qtyEl.onchange = function () {
+            d.quantity = normalizeQuantity(qtyEl.value);
+            qtyEl.value = String(d.quantity);
             refreshPriceUi();
             renderNav();
           };

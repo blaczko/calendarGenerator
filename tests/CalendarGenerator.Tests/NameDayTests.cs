@@ -33,11 +33,32 @@ public class NameDayTests
     }
 
     [Fact]
-    public void MovableFeast_MergedIntoNameDays()
+    public void MovableFeast_IsHolidayNotNameDay()
     {
         var easter = MovableFeastCalculator.EasterSunday(2027);
         var names = _provider.GetNameDays(easter, "hu");
-        Assert.Contains("Húsvétvasárnap", names);
+        Assert.DoesNotContain("Húsvét", names);
+
+        var holidays = CatholicHolidayProvider.GetHolidays(easter, "hu");
+        Assert.Contains("Húsvét", holidays);
+    }
+
+    [Fact]
+    public void FixedCatholicHoliday_Christmas()
+    {
+        var holidays = CatholicHolidayProvider.GetHolidays(new DateOnly(2027, 12, 25), "hu");
+        Assert.Contains("Karácsony", holidays);
+
+        var names = _provider.GetNameDays(new DateOnly(2027, 12, 25), "hu");
+        Assert.Contains("Eugénia", names);
+    }
+
+    [Fact]
+    public void Assumption_AndNameDayTogether()
+    {
+        var date = new DateOnly(2027, 8, 15);
+        Assert.Contains("Nagyboldogasszony", CatholicHolidayProvider.GetHolidays(date, "hu"));
+        Assert.Contains("Mária", _provider.GetNameDays(date, "hu"));
     }
 
     [Fact]
